@@ -729,6 +729,13 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
       </select>
     </div>
 
+    <button class="btn-secondary" style="width:100%;margin:0 0 10px" onclick="toggleDupPanel()">檢查重複申請</button>
+    <div class="card" id="dup-panel" style="display:none"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:11px;color:var(--text-soft);line-height:1.6">同一人、同一天、同一類型，且「待審核」或「已核准」超過一筆，就列在這裡。清理＝把多餘的改成「已拒絕」（紀錄保留、<b>不寄通知信</b>）。</div>
+      <div><div class="form-label-sm">要檢查的月份</div><input type="month" id="dup-month" class="form-input" onchange="dupScan()"></div>
+      <div id="dup-result"></div>
+    </div></div>
+
     <div class="card"><div id="rc-queue"><div class="empty-state">載入中…</div></div></div>
   </div>
 
@@ -5989,6 +5996,126 @@ async function loadHrOverview(){
     `;
   }catch(e){ root.innerHTML=`<div class="empty-state">載入失敗：${e.message}</div>`; }
 }
+
+// ══ 重複申請檢查與清理 ══════════════════════════════════════════
+let dupGroups=[], dupBusy=false;
+const dupEsc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toggleDupPanel(){
+  const el=document.getElementById('dup-panel');
+  const opening=el.style.display==='none';
+  el.style.display=opening?'block':'none';
+  if(!opening) return;
+  const m=document.getElementById('dup-month');
+  if(!m.value){ const n=new Date(); const p=new Date(n.getFullYear(),n.getMonth()-1,1); m.value=p.getFullYear()+'-'+String(p.getMonth()+1).padStart(2,'0'); }
+  dupScan();
+}
+// 分組規則要跟後端 DUP_KINDS 的 key 一致，後端清理前會再驗一次
+function dupKey(x){
+  if(x.kind==='leave') return ['leave',x.eid,x.type,x.start,x.end,String(x.unit||'').trim()].join('|');
+  if(x.kind==='patch') return ['patch',x.eid,x.date,x.type].join('|');
+  if(x.kind==='overtime') return ['overtime',x.eid,x.type,x.date].join('|');
+  return ['cancel',x.eid,x.cancelType,x.date,x.relatedType].join('|');
+}
+// 判斷「內容是否完全相同」用的欄位
+function dupContent(x){
+  if(x.kind==='leave') return [x.note,x.proofUrl?1:0].join('|');
+  if(x.kind==='patch') return [x.time,x.note].join('|');
+  if(x.kind==='overtime') return [x.startTime,x.endTime,x.compensation,x.note].join('|');
+  return String(x.note||'');
+}
+function dupInMonth(x,m){
+  if(x.kind==='leave') return String(x.start).slice(0,7)<=m && String(x.end).slice(0,7)>=m;
+  return String(x.date||'').startsWith(m);
+}
+async function dupScan(){
+  const box=document.getElementById('dup-result');
+  const m=document.getElementById('dup-month').value.replace('-','/');
+  if(!m) return;
+  box.innerHTML='<div class="empty-state">檢查中…</div>';
+  let res;
+  try{
+    res=await Promise.all(['get_leave_requests','get_patch_requests','get_overtime_requests','get_cancel_requests'].map(a=>api(a,{adminView:true})));
+  }catch(e){ box.innerHTML='<div class="empty-state">讀取失敗：'+dupEsc(e.message)+'（沒有檢查完成，請重試）</div>'; return; }
+  const all=[].concat(rcTag(res[0].requests,'leave'),rcTag(res[1].requests,'patch'),rcTag(res[2].requests,'overtime'),rcTag(res[3].requests,'cancel'))
+    .filter(x=>(x.status==='待審核'||x.status==='已核准') && dupInMonth(x,m));
+  const by={};
+  all.forEach(x=>{ (by[dupKey(x)]=by[dupKey(x)]||[]).push(x); });
+  dupGroups=Object.values(by).filter(g=>g.length>1).map(g=>{
+    // 預設保留順序：已核准 > 有看診證明 > 最早送出
+    g.sort((a,b)=>(b.status==='已核准')-(a.status==='已核准') || (!!b.proofUrl)-(!!a.proofUrl) || String(a.submittedAt).localeCompare(String(b.submittedAt)));
+    return {items:g, same:g.every(x=>dupContent(x)===dupContent(g[0]))};
+  }).sort((a,b)=>String(a.items[0].eid).localeCompare(String(b.items[0].eid)) || String(rcPrimaryDate(a.items[0])).localeCompare(String(rcPrimaryDate(b.items[0]))));
+  // 請假期間重疊但內容不同：只提醒，不自動處理
+  const leaves=all.filter(x=>x.kind==='leave'), overlaps=[];
+  for(let i=0;i<leaves.length;i++) for(let j=i+1;j<leaves.length;j++){
+    const a=leaves[i], b=leaves[j];
+    if(a.eid!==b.eid || dupKey(a)===dupKey(b) || !(a.start<=b.end && b.start<=a.end)) continue;
+    if(a.start===a.end && b.start===b.end && a.leaveStartMin!=null && b.leaveStartMin!=null && (a.leaveEndMin<=b.leaveStartMin || b.leaveEndMin<=a.leaveStartMin)) continue;
+    // 同一天一個上午半天、一個下午半天不算重疊
+    const ua=String(a.unit||''), ub=String(b.unit||'');
+    if(a.start===a.end && b.start===b.end && ((ua.includes('上午')&&ub.includes('下午'))||(ua.includes('下午')&&ub.includes('上午')))) continue;
+    overlaps.push([a,b]);
+  }
+  const line=x=>`${dupEsc(x.status)}｜${dupEsc(rcSummaryText(x))}${x.note?'｜'+dupEsc(x.note):''}<br><span style="color:var(--text-soft)">送出 ${dupEsc(x.submittedAt||'—')}${x.reviewer?'　審核 '+dupEsc(x.reviewer):''}</span>${x.proofUrl?`　<a href="${dupEsc(x.proofUrl)}" target="_blank">看診證明</a>`:''}`;
+  const sameCount=dupGroups.filter(g=>g.same).length;
+  let html='';
+  if(!dupGroups.length) html+=`<div class="empty-state">${dupEsc(m)} 沒有找到重複申請</div>`;
+  else{
+    html+=`<div style="font-size:13px;font-weight:700">找到 ${dupGroups.length} 組重複（內容完全相同 ${sameCount} 組）</div>`;
+    if(sameCount) html+=`<button class="btn-primary" onclick="dupResolveAllSame()">一次清理全部「內容完全相同」的 ${sameCount} 組</button>`;
+    html+=dupGroups.map((g,i)=>{ const f=g.items[0]; return `<div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:10px;font-size:12.5px;line-height:1.7">
+      <b>${dupEsc(f.name)}（${dupEsc(f.eid)}）· ${RC_KIND_LABEL[f.kind]} · ${dupEsc(rcDateRangeText(f))}</b>
+      <div style="color:${g.same?'var(--text-soft)':'var(--rose)'}">${g.same?'內容完全相同':'內容不完全相同，請看清楚再選要保留哪一筆'}</div>
+      ${g.items.map((x,k)=>`<label style="display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--border)"><input type="radio" name="dup-g${i}" value="${x.rowIdx}" ${k===0?'checked':''}><span>${line(x)}</span></label>`).join('')}
+      <button class="btn-secondary" style="width:100%;margin-top:6px" onclick="dupResolve(${i})">保留選取的這筆，清理其他 ${g.items.length-1} 筆</button>
+    </div>`; }).join('');
+  }
+  if(overlaps.length) html+=`<div style="font-size:13px;font-weight:700;margin-top:6px">請假期間重疊（內容不同，需要您人工確認）</div>`+overlaps.map(([a,b])=>`<div style="border:1px solid var(--amber);border-radius:var(--radius-md);padding:10px;font-size:12.5px;line-height:1.7"><b>${dupEsc(a.name)}（${dupEsc(a.eid)}）</b><div>${dupEsc(rcDateRangeText(a))}　${line(a)}</div><div style="border-top:1px solid var(--border);padding-top:4px">${dupEsc(rcDateRangeText(b))}　${line(b)}</div></div>`).join('');
+  box.innerHTML=html;
+}
+async function dupClean(group,keepIdx,warnings,errors){
+  for(const x of group.items){
+    if(x.rowIdx===keepIdx) continue;
+    try{
+      const r=await api('resolve_duplicate_request',{kind:x.kind,rowIdx:x.rowIdx,keepRowIdx:keepIdx});
+      (r.warnings||[]).forEach(w=>warnings.push(`${x.name} ${rcDateRangeText(x)}：${w}`));
+    }catch(e){ errors.push(`${x.name} ${rcDateRangeText(x)}：${e.message}`); }
+  }
+}
+async function dupAfter(warnings,errors){
+  if(errors.length||warnings.length) alert((errors.length?'沒有清理成功：\n'+errors.join('\n')+'\n\n':'')+(warnings.length?'請留意：\n'+warnings.join('\n'):''));
+  else showToast('✓ 清理完成');
+  await dupScan();
+  refreshReviewCenter();
+}
+async function dupResolve(i){
+  if(dupBusy) return;
+  const g=dupGroups[i]; if(!g) return;
+  const sel=document.querySelector(`input[name="dup-g${i}"]:checked`); if(!sel) return;
+  const keepIdx=Number(sel.value), keep=g.items.find(x=>x.rowIdx===keepIdx);
+  if(!confirm(`${keep.name} ${rcDateRangeText(keep)}\n保留：${keep.status} ${rcSummaryText(keep)}（送出 ${keep.submittedAt}）\n其他 ${g.items.length-1} 筆會改成「已拒絕」。確定嗎？`)) return;
+  dupBusy=true; const w=[], er=[];
+  try{ await dupClean(g,keepIdx,w,er); await dupAfter(w,er); } finally{ dupBusy=false; }
+}
+async function dupResolveAllSame(){
+  if(dupBusy) return;
+  const list=dupGroups.filter(g=>g.same); if(!list.length) return;
+  const n=list.reduce((t,g)=>t+g.items.length-1,0);
+  if(!confirm(`共 ${list.length} 組內容完全相同的重複，每組保留一筆（優先保留已核准、有看診證明、最早送出的），其他 ${n} 筆改成「已拒絕」。確定嗎？`)) return;
+  dupBusy=true; const w=[], er=[];
+  showToast('清理中，請勿關閉頁面…',4000);
+  try{ for(const g of list) await dupClean(g,g.items[0].rowIdx,w,er); await dupAfter(w,er); } finally{ dupBusy=false; }
+}
+// 送出申請的按鈕：送出中不能再按第二次
+const submitInFlight={};
+['submitPatch','submitLeave','submitOvertime','submitCancelPunch','submitCancelLeave'].forEach(name=>{
+  const orig=window[name];
+  window[name]=async function(...args){
+    if(submitInFlight[name]){ showToast('送出中，請稍候…'); return; }
+    submitInFlight[name]=true;
+    try{ return await orig.apply(this,args); } finally{ submitInFlight[name]=false; }
+  };
+});
 
 // ── 自動重新登入（若 session 存在）───────────────────────────
 if(session){
