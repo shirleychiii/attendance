@@ -732,7 +732,8 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
     <button class="btn-secondary" style="width:100%;margin:0 0 10px" onclick="toggleDupPanel()">檢查重複申請</button>
     <div class="card" id="dup-panel" style="display:none"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
       <div style="font-size:11px;color:var(--text-soft);line-height:1.6">同一人、同一天、同一類型，且「待審核」或「已核准」超過一筆，就列在這裡。清理＝把多餘的改成「已拒絕」（紀錄保留、<b>不寄通知信</b>）。</div>
-      <div><div class="form-label-sm">要檢查的月份</div><input type="month" id="dup-month" class="form-input" onchange="dupScan()"></div>
+      <div><div class="form-label-sm">要檢查的月份</div><input type="month" id="dup-month" class="form-input" onchange="dupShowProgress('');dupScan()"></div>
+      <div id="dup-progress" role="status" aria-live="polite" style="display:none;font-size:14px;font-weight:700;line-height:1.7;padding:12px;border-radius:var(--radius-md);background:var(--blue-lo);color:var(--deep-blue)"></div>
       <div id="dup-result"></div>
     </div></div>
 
@@ -6073,20 +6074,45 @@ async function dupScan(){
   if(overlaps.length) html+=`<div style="font-size:13px;font-weight:700;margin-top:6px">請假期間重疊（內容不同，需要您人工確認）</div>`+overlaps.map(([a,b])=>`<div style="border:1px solid var(--amber);border-radius:var(--radius-md);padding:10px;font-size:12.5px;line-height:1.7"><b>${dupEsc(a.name)}（${dupEsc(a.eid)}）</b><div>${dupEsc(rcDateRangeText(a))}　${line(a)}</div><div style="border-top:1px solid var(--border);padding-top:4px">${dupEsc(rcDateRangeText(b))}　${line(b)}</div></div>`).join('');
   box.innerHTML=html;
 }
+// 清理是一筆一筆送出的，筆數多時要幾分鐘——畫面一定要持續顯示進度，並鎖住按鈕
+let dupProgress={done:0,total:0,ok:0};
+function dupShowProgress(text){
+  const el=document.getElementById('dup-progress');
+  el.style.display=text?'block':'none';
+  el.textContent=text||'';
+}
+function dupLock(locked){
+  document.querySelectorAll('#dup-result button, #dup-result input, #dup-month').forEach(el=>{ el.disabled=locked; el.style.opacity=locked?.45:''; });
+}
+function dupUpdateProgress(){
+  dupShowProgress(`清理中：${dupProgress.done}／${dupProgress.total} 筆。請勿關閉或重新整理頁面。`);
+}
+function dupWarnLeave(e){ if(dupBusy){ e.preventDefault(); e.returnValue=''; } }
+window.addEventListener('beforeunload', dupWarnLeave);
 async function dupClean(group,keepIdx,warnings,errors){
   for(const x of group.items){
     if(x.rowIdx===keepIdx) continue;
     try{
       const r=await api('resolve_duplicate_request',{kind:x.kind,rowIdx:x.rowIdx,keepRowIdx:keepIdx});
+      dupProgress.ok++;
       (r.warnings||[]).forEach(w=>warnings.push(`${x.name} ${rcDateRangeText(x)}：${w}`));
     }catch(e){ errors.push(`${x.name} ${rcDateRangeText(x)}：${e.message}`); }
+    dupProgress.done++; dupUpdateProgress();
   }
 }
-async function dupAfter(warnings,errors){
+async function dupRun(pairs){
+  dupBusy=true;
+  dupProgress={done:0,total:pairs.reduce((t,p)=>t+p.group.items.length-1,0),ok:0};
+  const warnings=[], errors=[];
+  dupLock(true); dupUpdateProgress();
+  try{
+    for(const p of pairs) await dupClean(p.group,p.keepIdx,warnings,errors);
+    dupShowProgress('清理完畢，重新檢查中…');
+    await dupScan();
+    dupShowProgress(`✓ 清理完畢：成功 ${dupProgress.ok} 筆${errors.length?`，失敗 ${errors.length} 筆`:''}。`);
+    refreshReviewCenter();
+  } finally{ dupBusy=false; dupLock(false); }
   if(errors.length||warnings.length) alert((errors.length?'沒有清理成功：\n'+errors.join('\n')+'\n\n':'')+(warnings.length?'請留意：\n'+warnings.join('\n'):''));
-  else showToast('✓ 清理完成');
-  await dupScan();
-  refreshReviewCenter();
 }
 async function dupResolve(i){
   if(dupBusy) return;
@@ -6094,17 +6120,14 @@ async function dupResolve(i){
   const sel=document.querySelector(`input[name="dup-g${i}"]:checked`); if(!sel) return;
   const keepIdx=Number(sel.value), keep=g.items.find(x=>x.rowIdx===keepIdx);
   if(!confirm(`${keep.name} ${rcDateRangeText(keep)}\n保留：${keep.status} ${rcSummaryText(keep)}（送出 ${keep.submittedAt}）\n其他 ${g.items.length-1} 筆會改成「已拒絕」。確定嗎？`)) return;
-  dupBusy=true; const w=[], er=[];
-  try{ await dupClean(g,keepIdx,w,er); await dupAfter(w,er); } finally{ dupBusy=false; }
+  await dupRun([{group:g,keepIdx}]);
 }
 async function dupResolveAllSame(){
   if(dupBusy) return;
   const list=dupGroups.filter(g=>g.same); if(!list.length) return;
   const n=list.reduce((t,g)=>t+g.items.length-1,0);
-  if(!confirm(`共 ${list.length} 組內容完全相同的重複，每組保留一筆（優先保留已核准、有看診證明、最早送出的），其他 ${n} 筆改成「已拒絕」。確定嗎？`)) return;
-  dupBusy=true; const w=[], er=[];
-  showToast('清理中，請勿關閉頁面…',4000);
-  try{ for(const g of list) await dupClean(g,g.items[0].rowIdx,w,er); await dupAfter(w,er); } finally{ dupBusy=false; }
+  if(!confirm(`共 ${list.length} 組內容完全相同的重複，每組保留一筆（優先保留已核准、有看診證明、最早送出的），其他 ${n} 筆改成「已拒絕」。\n筆數多時需要幾分鐘，期間請勿關閉頁面。確定嗎？`)) return;
+  await dupRun(list.map(g=>({group:g,keepIdx:g.items[0].rowIdx})));
 }
 // 送出申請的按鈕：送出中不能再按第二次
 const submitInFlight={};
