@@ -737,6 +737,11 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
       <div id="dup-result"></div>
     </div></div>
 
+    <div id="rc-batch-progress" role="status" aria-live="polite" style="display:none;font-size:14px;font-weight:700;line-height:1.7;padding:12px;margin-bottom:10px;border-radius:var(--radius-md);background:var(--blue-lo);color:var(--deep-blue);white-space:pre-line"></div>
+    <div id="rc-batch-bar" style="display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer"><input type="checkbox" id="rc-select-all" onchange="rcToggleAll(this.checked)" style="width:18px;height:18px"> <span id="rc-select-all-label">全選目前清單</span></label>
+      <button class="btn-primary" id="rc-batch-btn" style="width:auto;padding:10px 20px" onclick="rcBatchApprove()">批次核准</button>
+    </div>
     <div class="card"><div id="rc-queue"><div class="empty-state">載入中…</div></div></div>
   </div>
 
@@ -3264,22 +3269,24 @@ function renderRcQueue(){
   const items=rcGetFilteredItems();
   const el=document.getElementById('rc-queue');
   if(!el) return;
-  if(!items.length){ el.innerHTML='<div class="empty-state">目前沒有符合條件的申請</div>'; return; }
+  if(!items.length){ el.innerHTML='<div class="empty-state">目前沒有符合條件的申請</div>'; rcUpdateBatchBar(items); return; }
   el.innerHTML=isDesktopWidth()?renderRcQueueTable(items):renderRcQueueCards(items);
+  rcUpdateBatchBar(items);
 }
 function renderRcQueueTable(items){
   const rows=items.map(x=>`
     <tr class="clickable-row" onclick="openRcDrawer('${x.kind}',${x.rowIdx})">
+      ${rcState.filterStatus==='待審核'?`<td onclick="event.stopPropagation()" style="width:36px">${rcCheckbox(x)}</td>`:''}
       <td style="font-weight:600">${RC_KIND_LABEL[x.kind]}</td>
       <td style="font-weight:600">${x.name}<span style="color:var(--text-soft);font-weight:400"> ${x.eid}</span></td>
       <td>${rcDateRangeText(x)}</td>
-      <td style="color:var(--text-soft)">${rcSummaryText(x)}</td>
+      <td style="color:var(--text-soft)">${rcSummaryText(x)}${rcBatchBlockReason(x)&&rcState.filterStatus==='待審核'?`<br><span style="color:var(--amber);font-size:11px">${rcBatchBlockReason(x)}</span>`:''}</td>
       <td style="color:var(--text-soft);white-space:nowrap">${x.submittedAt||'—'}</td>
       <td><span class="status-pill ${RC_STATUS_PILL[x.status]||'neutral'}">${x.status}</span></td>
       <td style="text-align:right"><button class="btn-secondary" style="width:auto;padding:6px 12px" onclick="event.stopPropagation();openRcDrawer('${x.kind}',${x.rowIdx})">查看</button></td>
     </tr>`).join('');
   return `<div style="overflow-x:auto"><table class="data-table">
-    <thead><tr><th>類型</th><th>員工</th><th>日期／期間</th><th>摘要</th><th>送出時間</th><th>狀態</th><th></th></tr></thead>
+    <thead><tr>${rcState.filterStatus==='待審核'?'<th></th>':''}<th>類型</th><th>員工</th><th>日期／期間</th><th>摘要</th><th>送出時間</th><th>狀態</th><th></th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
 }
@@ -3287,14 +3294,88 @@ function renderRcQueueCards(items){
   return items.map(x=>`
     <div class="leave-req-card" style="cursor:pointer" onclick="openRcDrawer('${x.kind}',${x.rowIdx})">
       <div class="leave-req-header">
-        <span class="leave-req-name">${x.name} <span style="font-size:11px;color:var(--text-soft);font-weight:400">${x.eid}</span></span>
+        <span class="leave-req-name">${rcState.filterStatus==='待審核'?`<span onclick="event.stopPropagation()" style="display:inline-block;padding:4px 8px 4px 0;vertical-align:middle">${rcCheckbox(x)}</span>`:''}${x.name} <span style="font-size:11px;color:var(--text-soft);font-weight:400">${x.eid}</span></span>
         <span class="status-pill ${RC_STATUS_PILL[x.status]||'neutral'}">${x.status}</span>
       </div>
       <div style="font-size:11px;color:var(--text-soft);margin:-6px 0 6px">${RC_KIND_LABEL[x.kind]} · ${rcDateRangeText(x)}</div>
-      <div class="leave-req-detail" style="margin-bottom:0">${rcSummaryText(x)}</div>
+      <div class="leave-req-detail" style="margin-bottom:0">${rcSummaryText(x)}${rcBatchBlockReason(x)&&rcState.filterStatus==='待審核'?`<br><span style="color:var(--amber)">${rcBatchBlockReason(x)}</span>`:''}</div>
     </div>`).join('');
 }
 window.addEventListener('resize', debounce(()=>{ if(document.getElementById('admin-sub-review')?.style.display!=='none') renderRcQueue(); }, 200));
+
+// ── 批次核准 ─────────────────────────────────────────────────
+// 只做「核准」：拒絕需要逐筆寫原因。權限與規則仍由後端逐筆檢查（跟單筆審核同一支API）。
+let rcSelected=new Set(), rcBatchBusy=false;
+const rcKeyOf=x=>x.kind+':'+x.rowIdx;
+// 不能批次核准的原因（空字串＝可以）
+function rcBatchBlockReason(x){
+  if(x.kind==='cancel') return '銷假／銷卡會刪改紀錄，請逐筆審核';
+  if(x.kind==='leave'){
+    if(x.type==='病假' && !x.proofUrl) return '缺看診證明，無法核准';
+    const days=Math.round((new Date(x.end)-new Date(x.start))/86400000)+1;
+    if(days>1 && session.role<2) return '多日假需最高管理者審核';
+  }
+  return '';
+}
+function rcCheckbox(x){
+  const blocked=!!rcBatchBlockReason(x);
+  return `<input type="checkbox" aria-label="選取 ${x.eid} ${rcDateRangeText(x)}" style="width:18px;height:18px" ${rcSelected.has(rcKeyOf(x))&&!blocked?'checked':''} ${blocked||rcBatchBusy?'disabled':''} onchange="rcToggleOne('${rcKeyOf(x)}',this.checked)">`;
+}
+// 只算「目前畫面上看得到」的勾選，被篩選條件藏起來的不會被核准
+function rcVisibleSelected(){ return rcGetFilteredItems().filter(x=>rcSelected.has(rcKeyOf(x)) && !rcBatchBlockReason(x)); }
+function rcUpdateBatchBar(items){
+  const bar=document.getElementById('rc-batch-bar'); if(!bar) return;
+  const eligible=(items||rcGetFilteredItems()).filter(x=>!rcBatchBlockReason(x));
+  bar.style.display=(rcState.filterStatus==='待審核' && eligible.length)?'flex':'none';
+  const n=rcVisibleSelected().length;
+  const all=document.getElementById('rc-select-all');
+  all.checked=eligible.length>0 && n===eligible.length;
+  all.indeterminate=n>0 && n<eligible.length;
+  all.disabled=rcBatchBusy;
+  document.getElementById('rc-select-all-label').textContent=`全選目前清單（可批次核准 ${eligible.length} 筆）`;
+  const btn=document.getElementById('rc-batch-btn');
+  btn.textContent=n?`批次核准 ${n} 筆`:'批次核准';
+  btn.disabled=!n||rcBatchBusy; btn.style.opacity=btn.disabled?.45:1;
+}
+function rcToggleOne(key,on){ if(on) rcSelected.add(key); else rcSelected.delete(key); rcUpdateBatchBar(); }
+function rcToggleAll(on){
+  rcGetFilteredItems().forEach(x=>{ if(rcBatchBlockReason(x)) return; if(on) rcSelected.add(rcKeyOf(x)); else rcSelected.delete(rcKeyOf(x)); });
+  renderRcQueue();
+}
+function rcShowBatchProgress(text){ const el=document.getElementById('rc-batch-progress'); el.style.display=text?'block':'none'; el.textContent=text||''; }
+window.addEventListener('beforeunload', e=>{ if(rcBatchBusy){ e.preventDefault(); e.returnValue=''; } });
+async function rcBatchApprove(){
+  if(rcBatchBusy) return;
+  // 順序固定：請假 → 加班 → 補卡。補卡核准時會判斷遲到，要先讓同一天的請假／提早上班生效，
+  // 避免先判成遲到又寄出通知。
+  const order={leave:0,overtime:1,patch:2};
+  const list=rcVisibleSelected().sort((a,b)=>order[a.kind]-order[b.kind] || String(rcPrimaryDate(a)).localeCompare(String(rcPrimaryDate(b))));
+  if(!list.length) return;
+  const seen=new Set(), dups=[];
+  list.forEach(x=>{ const k=dupKey(x); if(seen.has(k)) dups.push(`${x.name} ${RC_KIND_LABEL[x.kind]} ${rcDateRangeText(x)}`); seen.add(k); });
+  if(dups.length){ alert('選取的申請裡有重複資料，請先用「檢查重複申請」清理，或取消勾選：\n'+dups.join('\n')); return; }
+  const count=f=>{ const m={}; list.forEach(x=>{ const k=f(x); m[k]=(m[k]||0)+1; }); return Object.entries(m).map(([k,v])=>`${k} ${v} 筆`).join('、'); };
+  if(!confirm(`即將核准 ${list.length} 筆申請\n類型：${count(x=>RC_KIND_LABEL[x.kind])}\n員工：${count(x=>x.name)}\n\n每核准一筆會寄一封通知信給該員工，核准後無法一次撤回。\n處理需要一些時間，期間請勿關閉頁面。確定核准嗎？`)) return;
+  rcBatchBusy=true; closeRcDrawer();
+  const failed=[]; let ok=0, done=0;
+  renderRcQueue();
+  try{
+    for(const x of list){
+      rcShowBatchProgress(`核准中：${done}／${list.length} 筆。請勿關閉或重新整理頁面。`);
+      try{ await api(RC_REVIEW_ACTION[x.kind],{rowIdx:x.rowIdx,status:'已核准',reason:''}); ok++; }
+      catch(e){
+        const unknown=/逾時|回應格式錯誤|Failed to fetch|Load failed|NetworkError/.test(e.message);
+        failed.push(`${x.name} ${RC_KIND_LABEL[x.kind]} ${rcDateRangeText(x)}：${unknown?'結果不確定（'+e.message+'），請看清單是否還在待審核':e.message}`);
+      }
+      rcSelected.delete(rcKeyOf(x)); done++;
+    }
+    rcShowBatchProgress('處理完畢，更新清單中…');
+    await refreshReviewCenter();
+  } finally{
+    rcBatchBusy=false; rcSelected.clear(); renderRcQueue();
+    rcShowBatchProgress(`批次核准完畢：成功 ${ok} 筆${failed.length?`，未成功 ${failed.length} 筆\n`+failed.join('\n'):'。'}`);
+  }
+}
 
 // ── Detail Drawer：沿用#terms-drawer-root共用container（跟任用條件/更正員編/Preview
 // picker同一個插槽），開啟時把其他drawer狀態關掉，避免同一個container被搞混。 ──────
