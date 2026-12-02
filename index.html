@@ -676,6 +676,8 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
     <button class="mode-tab" data-sub="manage" onclick="switchAdminSub('manage',this)"><span id="icon-tab-manage"></span> 員工資料</button>
     <button class="mode-tab" data-sub="directory" id="tab-directory" onclick="switchAdminSub('directory',this)" style="display:none"><span id="icon-tab-directory"></span> 員工總覽</button>
     <button class="mode-tab" data-sub="companyoverview" id="tab-companyoverview" onclick="switchAdminSub('companyoverview',this)" style="display:none"><span id="icon-tab-companyoverview"></span> 出勤管理</button>
+    <button class="mode-tab" data-sub="attcalendar" id="tab-attcalendar" onclick="switchAdminSub('attcalendar',this)" style="display:none"><span id="icon-tab-attcalendar"></span> 出勤月曆</button>
+    <button class="mode-tab" data-sub="rostermonth" id="tab-rostermonth" onclick="switchAdminSub('rostermonth',this)" style="display:none"><span id="icon-tab-rostermonth"></span> 排班月表</button>
     <button class="mode-tab" data-sub="rosterbatch" id="tab-rosterbatch" onclick="switchAdminSub('rosterbatch',this)" style="display:none"><span id="icon-tab-rosterbatch"></span> 批次排班</button>
     <button class="mode-tab" data-sub="leavegrant" id="tab-leavegrant" onclick="switchAdminSub('leavegrant',this)" style="display:none"><span id="icon-tab-leavegrant"></span> 假別授權</button>
     <button class="mode-tab" data-sub="latemanage" id="tab-latemanage" onclick="switchAdminSub('latemanage',this)" style="display:none"><span id="icon-tab-latemanage"></span> 遲到與PIP</button>
@@ -685,6 +687,8 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
 
   <!-- ══ 人事總覽（人事模組landing頁，小型摘要，不是審核中心的複製） ══ -->
   <div id="admin-sub-hroverview" style="display:none">
+    <div class="section-label">今日出勤</div>
+    <div id="today-att-hr" style="margin-bottom:18px"></div>
     <div class="section-label">人事總覽</div>
     <div class="stat-row" id="hr-overview-stats">
       <div class="stat-tile"><div class="stat-label">在職人數</div><div class="stat-value">—</div></div>
@@ -862,6 +866,8 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
 
   <!-- ══ 公司總覽 ══ -->
   <div id="admin-sub-companyoverview" style="display:none">
+    <div class="section-label">今日出勤</div>
+    <div id="today-att-co" style="margin-bottom:16px"></div>
     <div class="mode-tabs">
       <button class="mode-tab active" onclick="switchCompanyOverview('attendance',this)"><span id="icon-co-attendance"></span> 打卡時數</button>
       <button class="mode-tab" onclick="switchCompanyOverview('leave',this)"><span id="icon-co-leave"></span> 請假時數</button>
@@ -875,6 +881,54 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
       <div id="co-month-row"><div class="form-label-sm">月份</div><input type="month" id="co-month" class="form-input" onchange="loadCompanyOverview()"></div>
     </div></div>
     <div class="card" style="overflow-x:auto"><div id="co-table" class="empty-state">載入中…</div></div>
+  </div>
+
+  <!-- ══ 出勤月曆（應到 vs 實到） ══ -->
+  <div id="admin-sub-attcalendar" style="display:none">
+    <div class="card"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
+      <div class="form-row-2">
+        <div><div class="form-label-sm">月份</div><input type="month" id="ac-month" class="form-input" onchange="acLoad()"></div>
+        <div><div class="form-label-sm">檢視方式</div><select id="ac-view" class="form-select" onchange="acRender()"><option value="cal">月曆（每天總數）</option><option value="matrix">人員 × 日期</option></select></div>
+      </div>
+      <div class="form-row-2">
+        <div><div class="form-label-sm">部門</div><select id="ac-dept" class="form-select" onchange="acOnDept()"><option value="">全部部門</option></select></div>
+        <div><div class="form-label-sm">員工</div><select id="ac-eid" class="form-select" onchange="acRender()"><option value="">全部員工</option></select></div>
+      </div>
+      <div id="ac-legend" style="font-size:11px;color:var(--text-soft);line-height:1.8"></div>
+    </div></div>
+    <div class="card" style="overflow-x:auto"><div class="card-inner" id="ac-body"><div class="empty-state">載入中…</div></div></div>
+    <div class="card" id="ac-detail-card" style="display:none"><div class="card-inner" id="ac-detail" style="font-size:13px;line-height:1.8"></div></div>
+  </div>
+
+  <!-- ══ 排班月表（排班制人員，整月一頁） ══ -->
+  <div id="admin-sub-rostermonth" style="display:none">
+    <div class="card"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button class="icon-btn" aria-label="上個月" style="width:auto;padding:6px 12px" onclick="rmShift(-1)">‹ 上個月</button>
+        <input type="month" id="rm-month" class="form-input" style="width:auto" onchange="rmLoad()">
+        <button class="icon-btn" aria-label="下個月" style="width:auto;padding:6px 12px" onclick="rmShift(1)">下個月 ›</button>
+        <select id="rm-dept" class="form-select" style="width:auto" onchange="rmRender()"><option value="">全部部門</option></select>
+      </div>
+      <div style="font-size:11px;color:var(--text-soft);line-height:1.7">藍色格子＝有排班（上方開始、下方結束時間）。點格子可以新增、修改或刪除；灰底＝週末或公司休息日。要一次排很多天，請用「批次排班」。</div>
+    </div></div>
+    <div class="card" style="overflow-x:auto"><div id="rm-body" class="card-inner"><div class="empty-state">載入中…</div></div></div>
+    <div class="card" id="rm-edit-card" style="display:none"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
+      <div id="rm-edit-title" style="font-size:14px;font-weight:700"></div>
+      <div class="form-row-2">
+        <div><div class="form-label-sm">開始時間</div><input type="time" id="rm-from" class="form-input"></div>
+        <div><div class="form-label-sm">結束時間</div><input type="time" id="rm-to" class="form-input"></div>
+      </div>
+      <div class="form-row-2">
+        <div><div class="form-label-sm">休息分鐘</div><input type="number" id="rm-break" class="form-input" min="0" value="60"></div>
+        <div><div class="form-label-sm">備註（選填）</div><input type="text" id="rm-note" class="form-input"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-primary" style="width:auto;padding:10px 22px" onclick="rmSave()">儲存</button>
+        <button class="btn-secondary" id="rm-del-btn" style="width:auto;padding:10px 18px;color:var(--rose);border-color:var(--rose-lo)" onclick="rmDelete()">刪除這天排班</button>
+        <button class="btn-secondary" style="width:auto;padding:10px 18px" onclick="rmCloseEdit()">取消</button>
+      </div>
+      <div class="form-msg" id="rm-msg"></div>
+    </div></div>
   </div>
 
   <!-- ══ 批次排班（排班制：工讀生／兼職） ══ -->
@@ -1464,7 +1518,7 @@ const STATIC_ICON_MAP={
   'icon-tab-hroverview':'barChart',
   'icon-tab-review':'checkCircle','icon-tab-manage':'user','icon-tab-directory':'users',
   'icon-tab-companyoverview':'barChart','icon-tab-leavegrant':'gift','icon-tab-latemanage':'alertCircle',
-  'icon-tab-settings':'settings','icon-tab-reports':'folder','icon-tab-rosterbatch':'calendar',
+  'icon-tab-settings':'settings','icon-tab-reports':'folder','icon-tab-rosterbatch':'calendar','icon-tab-rostermonth':'calendar','icon-tab-attcalendar':'calendar',
   'icon-banner-firstlogin':'alertCircle','icon-banner-payroll':'fileText','icon-banner-sickproof':'paperclip',
   'icon-banner-latenotice':'alertCircle','icon-banner-hrbootstrap':'key',
   'icon-mode-office':'building','icon-mode-home':'home','icon-mode-field':'car',
@@ -3072,6 +3126,8 @@ function loadAdmin(){
   document.getElementById('btn-emp-add-leave').style.display=session.role>=2?'block':'none';
   document.getElementById('tab-leavegrant').style.display=session.role>=2?'block':'none';
   document.getElementById('tab-rosterbatch').style.display=(session.role>=2||session.isHrAdmin)?'block':'none';
+  document.getElementById('tab-rostermonth').style.display=(session.role>=2||session.isHrAdmin)?'block':'none';
+  document.getElementById('tab-attcalendar').style.display=(session.role>=1||session.hasHrAccess)?'block':'none';
   // role>=1（非HR的一般主管）也要看得到這頁——後端get_company_attendance_overview已經套用
   // 跟leave/overtime同一套manager scope（getGeneralAdminViewEids），非unrestricted的主管
   // 只會拿到自己直屬部屬的資料，所以這裡開放role1不會變成P0那種越權外洩，是「團隊出勤」
@@ -3103,7 +3159,7 @@ function loadAdmin(){
   if(session.role>=2) loadPayrollOverview();
 }
 
-const ADMIN_SUB_PAGES=['hroverview','review','manage','directory','companyoverview','leavegrant','latemanage','settings','reports','rosterbatch'];
+const ADMIN_SUB_PAGES=['hroverview','review','manage','directory','companyoverview','leavegrant','latemanage','settings','reports','rosterbatch','rostermonth','attcalendar'];
 function switchAdminSub(sub, btn){
   document.querySelectorAll('#screen-admin .mode-tab').forEach(b=>b.classList.remove('active'));
   if(btn) btn.classList.add('active');
@@ -3123,6 +3179,8 @@ function switchAdminSub(sub, btn){
   if(sub==='hroverview'){ loadHrOverview(); }
   if(sub==='reports'){ initReportsView(); }
   if(sub==='rosterbatch'){ rbInit(); }
+  if(sub==='rostermonth'){ rmInit(); }
+  if(sub==='attcalendar'){ acInit(); }
   currentAdminSub=sub;
   renderDesktopSidebar();
 }
@@ -3151,6 +3209,7 @@ const DESKTOP_SIDEBAR_GROUPS=[
   {key:'team',title:'團隊',capability:'isManager',items:[
     {label:'待我審核',icon:'checkCircle',kind:'admin',target:'review'},
     {label:'團隊出勤',icon:'clock',kind:'admin',target:'companyoverview'},
+    {label:'出勤月曆',icon:'calendar',kind:'admin',target:'attcalendar'},
   ]},
   {key:'hr',title:'人事',capability:'hasHrAccess',items:[
     {label:'人事總覽',icon:'barChart',kind:'admin',target:'hroverview'},
@@ -3158,6 +3217,8 @@ const DESKTOP_SIDEBAR_GROUPS=[
     {label:'任用與排班',icon:'user',kind:'admin',target:'manage'},
     {label:'出勤管理',icon:'clock',kind:'admin',target:'companyoverview'},
     {label:'審核中心',icon:'checkCircle',kind:'admin',target:'review'},
+    {label:'出勤月曆',icon:'calendar',kind:'admin',target:'attcalendar'},
+    {label:'排班月表',icon:'calendar',kind:'admin',target:'rostermonth'},
     {label:'批次排班',icon:'calendar',kind:'admin',target:'rosterbatch'},
     {label:'假別授權',icon:'gift',kind:'admin',target:'leavegrant'},
     {label:'遲到與PIP',icon:'alertCircle',kind:'admin',target:'latemanage',gate:'latemanage'},
@@ -3968,7 +4029,14 @@ async function submitCreateEmployee(){
   }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
 }
 
-let empManageList=[], empManageExpanded=null;
+let empManageList=[], empManageExpanded=null, empManageShowTerminated=false;
+// 離職生效時間到了就算已離職（即使試算表上的狀態欄還寫著「離職中」），跟員工總覽的判斷一致
+function empManageIsTerminated(e){
+  if(e.status==='已離職') return true;
+  if(e.terminationEffectiveAtRaw){ const t=new Date(e.terminationEffectiveAtRaw); if(!isNaN(t) && t<=new Date()) return true; }
+  return false;
+}
+function toggleEmpManageTerminated(on){ empManageShowTerminated=!!on; renderEmpManageList(); }
 async function loadEmpManageList(){
   const el=document.getElementById('emp-manage-list');
   el.innerHTML='<div class="empty-state">載入中…</div>';
@@ -3981,7 +4049,11 @@ async function loadEmpManageList(){
 function renderEmpManageList(){
   const el=document.getElementById('emp-manage-list');
   if(!empManageList.length){ el.innerHTML='<div class="empty-state">尚無員工資料</div>'; return; }
-  el.innerHTML=empManageList.map(e=>{
+  // 預設不顯示已離職的人（資料完全保留，勾選「顯示已離職員工」就能看到）
+  const terminatedCount=empManageList.filter(empManageIsTerminated).length;
+  const visible=empManageShowTerminated?empManageList:empManageList.filter(e=>!empManageIsTerminated(e)||e.eid===empManageExpanded);
+  const toggle=terminatedCount?`<div style="padding:10px 16px;border-bottom:1px solid var(--border)"><label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-soft);cursor:pointer"><input type="checkbox" style="width:16px;height:16px" ${empManageShowTerminated?'checked':''} onchange="toggleEmpManageTerminated(this.checked)"> 顯示已離職員工（${terminatedCount} 位）</label></div>`:'';
+  el.innerHTML=toggle+visible.map(e=>{
     const expanded=empManageExpanded===e.eid;
     return `<div class="settings-row" style="cursor:pointer;flex-direction:column;align-items:stretch" onclick="toggleEmpManageRow('${e.eid}')">
       <div style="display:flex;justify-content:space-between;align-items:center">
@@ -4530,8 +4602,13 @@ async function loadTermsDrawerTab(tab){
   } else if(tab==='roster'){
     body.innerHTML='<div class="empty-state">載入中…</div>';
     try{
-      const weekEndExclusive=addDaysYmd(termsDrawer.weekStart,7);
-      const r=await api('get_work_schedules',{targetEid:termsDrawer.eid,startDate:termsDrawer.weekStart,endDate:weekEndExclusive});
+      let rangeStart=termsDrawer.weekStart, rangeEndExclusive=addDaysYmd(termsDrawer.weekStart,7);
+      if(termsDrawer.rosterMode==='month'){
+        termsDrawer.rosterMonth=termsDrawer.rosterMonth||termsDrawer.weekStart.slice(0,7);
+        const [ry,rm]=termsDrawer.rosterMonth.split('/').map(Number);
+        rangeStart=fmtYmd(new Date(ry,rm-1,1)); rangeEndExclusive=fmtYmd(new Date(ry,rm,1));
+      }
+      const r=await api('get_work_schedules',{targetEid:termsDrawer.eid,startDate:rangeStart,endDate:rangeEndExclusive});
       termsDrawer.schedules=r.schedules||[];
     }catch(e){ body.innerHTML=`<div class="empty-state">載入失敗：${e.message}</div>`; return; }
   } else if(tab==='hours'){
@@ -4651,8 +4728,10 @@ const ROSTER_STATUS_PILL={ON_TIME:'success',NEEDS_REVIEW:'warning',IN_PROGRESS:'
 function renderRosterTab(){
   const schedules=termsDrawer.schedules||[];
   const weekEndIncl=addDaysYmd(termsDrawer.weekStart,6);
+  const monthMode=termsDrawer.rosterMode==='month';
+  const rosterMonth=termsDrawer.rosterMonth||termsDrawer.weekStart.slice(0,7);
   const rows=schedules.map(s=>`<tr>
-    <td>${s.workDate}</td><td>${s.scheduledStartAt}–${s.scheduledEndAt}</td><td>${s.scheduledBreakMinutes}分</td><td>${s.note||'—'}</td>
+    <td>${s.workDate}（${attWeekday(s.workDate)}）</td><td>${s.scheduledStartAt}–${s.scheduledEndAt}</td><td>${s.scheduledBreakMinutes}分</td><td>${s.note||'—'}</td>
   </tr>`).join('');
   const newForm=termsDrawer.showNewSchedule?`<div class="card" style="margin-top:12px"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
     <div class="section-title" style="font-size:15px">新增排班</div>
@@ -4667,13 +4746,20 @@ function renderRosterTab(){
     <div class="form-msg" id="ws-msg"></div>
   </div></div>`:'';
   return `
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button class="mode-tab ${monthMode?'':'active'}" onclick="termsDrawer.rosterMode='week';loadTermsDrawerTab('roster')">看一週</button>
+      <button class="mode-tab ${monthMode?'active':''}" onclick="termsDrawer.rosterMode='month';termsDrawer.rosterMonth=termsDrawer.weekStart.slice(0,7);loadTermsDrawerTab('roster')">看整個月</button>
+    </div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <button class="icon-btn" aria-label="上一週" style="width:auto;padding:6px 12px" onclick="termsDrawer.weekStart=addDaysYmd(termsDrawer.weekStart,-7);loadTermsDrawerTab('roster')">‹ 上一週</button>
+      ${monthMode?`<button class="icon-btn" aria-label="上個月" style="width:auto;padding:6px 12px" onclick="termsDrawer.rosterMonth=fmtYmd(new Date(+termsDrawer.rosterMonth.slice(0,4),+termsDrawer.rosterMonth.slice(5,7)-2,1)).slice(0,7);loadTermsDrawerTab('roster')">‹ 上個月</button>
+      <div class="meta-text">${rosterMonth}（共 ${schedules.length} 天排班）</div>
+      <button class="icon-btn" aria-label="下個月" style="width:auto;padding:6px 12px" onclick="termsDrawer.rosterMonth=fmtYmd(new Date(+termsDrawer.rosterMonth.slice(0,4),+termsDrawer.rosterMonth.slice(5,7),1)).slice(0,7);loadTermsDrawerTab('roster')">下個月 ›</button>`
+      :`<button class="icon-btn" aria-label="上一週" style="width:auto;padding:6px 12px" onclick="termsDrawer.weekStart=addDaysYmd(termsDrawer.weekStart,-7);loadTermsDrawerTab('roster')">‹ 上一週</button>
       <div class="meta-text">${termsDrawer.weekStart} – ${weekEndIncl}</div>
-      <button class="icon-btn" aria-label="下一週" style="width:auto;padding:6px 12px" onclick="termsDrawer.weekStart=addDaysYmd(termsDrawer.weekStart,7);loadTermsDrawerTab('roster')">下一週 ›</button>
+      <button class="icon-btn" aria-label="下一週" style="width:auto;padding:6px 12px" onclick="termsDrawer.weekStart=addDaysYmd(termsDrawer.weekStart,7);loadTermsDrawerTab('roster')">下一週 ›</button>`}
     </div>
     <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>日期</th><th>排班</th><th>休息</th><th>備註</th></tr></thead>
-      <tbody>${rows||'<tr><td colspan="4" style="text-align:center;color:var(--text-soft)">本週尚未排班</td></tr>'}</tbody>
+      <tbody>${rows||`<tr><td colspan="4" style="text-align:center;color:var(--text-soft)">${monthMode?'這個月':'本週'}尚未排班</td></tr>`}</tbody>
     </table></div>
     <button class="action-btn btn-secondary" style="margin-top:16px;width:auto;padding:10px 16px" onclick="termsDrawer.showNewSchedule=!termsDrawer.showNewSchedule;renderTermsDrawerBody()">${icon('plus',{size:15})} 新增排班</button>
     ${newForm}
@@ -5565,6 +5651,7 @@ let companyOverviewView='attendance';
 let companyOverviewDeptsLoaded=false;
 let companyOverviewEmps=[];
 async function initCompanyOverview(){
+  loadTodayAttendance('today-att-co');
   const monthInput=document.getElementById('co-month');
   if(!monthInput.value) monthInput.value=todayKey().slice(0,7).replace('/','-');
   // 部門清單跟表格資料是兩個各自獨立的請求，不需要等部門清單載入完才去要表格資料，同時發送比較快
@@ -6146,6 +6233,7 @@ async function loadAdminBadge(){
 
 // 人事總覽：小型landing頁摘要，不是審核中心的複製——只給3個高層數字＋快速前往按鈕。
 async function loadHrOverview(){
+  loadTodayAttendance('today-att-hr');
   const root=document.getElementById('hr-overview-stats');
   try{
     const [dirR,lr,pr,cr,otR,pipR]=await Promise.all([
@@ -6419,6 +6507,254 @@ async function rbCopyPattern(){
     msg.textContent=`已帶入：每週${[1,2,3,4,5,6,0].filter(i=>wdCount[i]).map(i=>RB_WD[i]).join('、')}，${from}–${to}，休息 ${brk} 分鐘`+(top.length>1?`（該月有 ${top.length} 種不同時間，只帶入最常見的，請自行確認）`:'');
     msg.className='form-msg ok';
   }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
+}
+
+// ══ 出勤儀表板：今日出勤、出勤月曆、排班月表 ══════════════════════════
+const ATT_WD=['日','一','二','三','四','五','六'];
+const ATT_EXPECTED=['ok','late','leave','absent','planned','notYet','notYetLate'];
+const ATT_TAG={ok:['success','準時'],late:['warning','遲到'],leave:['accent','請假'],absent:['danger','未到'],planned:['neutral','應到'],notYet:['neutral','尚未到'],notYetLate:['danger','已遲到未打卡'],extra:['neutral','非應到日出勤']};
+function attTag(d){
+  const t=ATT_TAG[d.s]||['neutral',d.s];
+  let label=t[1];
+  if(d.s==='late'&&d.lm) label=`遲到 ${d.lm} 分`;
+  return `<span class="status-pill ${t[0]}">${label}</span>`;
+}
+function attDetailText(d){
+  const parts=[];
+  if(d.rs) parts.push(`排班 ${d.rs}–${d.re}`);
+  if(d.i) parts.push(`上班 ${d.i}`+(d.o?`　下班 ${d.o}`:(d.no?'　缺下班卡':'')));
+  if(d.l) parts.push(d.l);
+  return parts.join('　');
+}
+function attWeekday(ymd){ const [y,m,dd]=ymd.split('/').map(Number); return ATT_WD[new Date(y,m-1,dd).getDay()]; }
+
+// ── 今日出勤卡片（人事總覽／出勤管理共用）──────────────────────
+let taState={};
+async function loadTodayAttendance(rootId){
+  const el=document.getElementById(rootId); if(!el) return;
+  const st=taState[rootId]=taState[rootId]||{open:null,data:null};
+  if(!st.data) el.innerHTML='<div class="empty-state">載入中…</div>';
+  try{ st.data=await api('get_today_attendance',{}); taRender(rootId); }
+  catch(e){ el.innerHTML=`<div class="empty-state">今日出勤載入失敗：${dupEsc(e.message)}</div>`; }
+}
+function taToggle(rootId,key){ const st=taState[rootId]; st.open=st.open===key?null:key; taRender(rootId); }
+function taRender(rootId){
+  const el=document.getElementById(rootId), st=taState[rootId]; if(!el||!st||!st.data) return;
+  const ppl=st.data.people||[];
+  const exp=ppl.filter(p=>ATT_EXPECTED.includes(p.d.s));
+  const groups={
+    exp:{label:'今日應到',list:exp},
+    in:{label:'已到班',list:exp.filter(p=>p.d.i)},
+    lv:{label:'請假',list:exp.filter(p=>p.d.l)},
+    no:{label:'尚未到',list:exp.filter(p=>p.d.s==='notYet'||p.d.s==='notYetLate')},
+  };
+  const extra=ppl.filter(p=>p.d.s==='extra');
+  const tile=k=>`<div class="stat-tile" style="cursor:pointer;${st.open===k?'outline:2px solid var(--deep-blue)':''}" onclick="taToggle('${rootId}','${k}')"><div class="stat-label">${groups[k].label} ${st.open===k?'▲':'▼'}</div><div class="stat-value" style="${k==='no'&&groups[k].list.length?'color:var(--rose)':''}">${groups[k].list.length}</div></div>`;
+  let list='';
+  if(st.open){
+    const g=groups[st.open];
+    list=`<div class="card" style="margin-top:10px"><div class="card-inner" style="padding-top:6px;padding-bottom:6px">`+(g.list.length?g.list.map(p=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px"><div><b>${dupEsc(p.name)}</b> <span style="color:var(--text-soft);font-size:11px">${dupEsc(p.dept)}　${dupEsc(attDetailText(p.d))}</span></div>${attTag(p.d)}</div>`).join(''):'<div class="empty-state" style="padding:14px">沒有人</div>')+`</div></div>`;
+  }
+  el.innerHTML=`<div class="stat-row">${tile('exp')}${tile('in')}${tile('lv')}${tile('no')}</div>${list}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:var(--text-soft)">
+      <span>${dupEsc(st.data.date)} ${dupEsc(st.data.now)} 更新${extra.length?`　另有 ${extra.length} 人在非應到日出勤：${dupEsc(extra.map(p=>p.name).join('、'))}`:''}</span>
+      <a href="#" onclick="loadTodayAttendance('${rootId}');return false" style="color:var(--deep-blue)">重新整理</a></div>`;
+}
+
+// ── 出勤月曆 ─────────────────────────────────────────────────────
+let acData=null, acSel=null;
+const AC_CODE={ok:['到','var(--green)','var(--green-lo)'],late:['遲','var(--amber)','var(--amber-lo)'],leave:['假','var(--deep-blue)','var(--blue-lo)'],absent:['缺','var(--rose)','var(--rose-lo)'],notYetLate:['待','var(--rose)','var(--rose-lo)'],notYet:['·','var(--text-soft)',''],planned:['·','var(--text-soft)',''],extra:['加','var(--text-soft)','var(--bg)']};
+async function acInit(){
+  const m=document.getElementById('ac-month');
+  if(!m.value) m.value=todayKey().slice(0,7).replace('/','-');
+  document.getElementById('ac-legend').innerHTML='月曆格子：<b>實到／應到</b>，另列請假、遲到、未到人數。人員×日期：<span style="color:var(--green)">到</span>準時　<span style="color:var(--amber)">遲</span>遲到　<span style="color:var(--deep-blue)">假</span>請假　<span style="color:var(--rose)">缺</span>未到　<span style="color:var(--rose)">待</span>已遲到未打卡　<span>·</span>未來應到　加＝非應到日出勤。請假的人仍算在「應到」裡。';
+  await acLoad();
+}
+async function acLoad(){
+  const body=document.getElementById('ac-body');
+  const month=document.getElementById('ac-month').value.replace('-','/');
+  body.innerHTML='<div class="empty-state">載入中…</div>';
+  document.getElementById('ac-detail-card').style.display='none'; acSel=null;
+  try{
+    acData=await api('get_attendance_month',{month});
+    const depts=[...new Set((acData.people||[]).map(p=>p.dept).filter(Boolean))];
+    const dsel=document.getElementById('ac-dept'), cur=dsel.value;
+    dsel.innerHTML='<option value="">全部部門</option>'+depts.map(d=>`<option value="${dupEsc(d)}">${dupEsc(d)}</option>`).join('');
+    dsel.value=depts.includes(cur)?cur:'';
+    acFillEids(); acRender();
+  }catch(e){ body.innerHTML=`<div class="empty-state">載入失敗：${dupEsc(e.message)}</div>`; }
+}
+function acFillEids(){
+  const dept=document.getElementById('ac-dept').value, sel=document.getElementById('ac-eid'), cur=sel.value;
+  const ppl=(acData?acData.people:[]).filter(p=>!dept||p.dept===dept);
+  sel.innerHTML='<option value="">全部員工</option>'+ppl.map(p=>`<option value="${dupEsc(p.eid)}">${dupEsc(p.name)}（${dupEsc(p.eid)}）</option>`).join('');
+  sel.value=ppl.some(p=>p.eid===cur)?cur:'';
+}
+function acOnDept(){ acFillEids(); acRender(); }
+function acFiltered(){
+  if(!acData) return [];
+  const dept=document.getElementById('ac-dept').value, eid=document.getElementById('ac-eid').value;
+  return acData.people.filter(p=>(!dept||p.dept===dept)&&(!eid||p.eid===eid));
+}
+function acDates(){ const [y,m]=acData.month.split('/').map(Number); const n=new Date(y,m,0).getDate(); return Array.from({length:n},(_,i)=>`${y}/${String(m).padStart(2,'0')}/${String(i+1).padStart(2,'0')}`); }
+function acRender(){
+  if(!acData) return;
+  const view=document.getElementById('ac-view').value, ppl=acFiltered(), body=document.getElementById('ac-body');
+  if(!ppl.length){ body.innerHTML='<div class="empty-state">這個月沒有資料</div>'; return; }
+  body.innerHTML=view==='matrix'?acMatrixHtml(ppl):acCalendarHtml(ppl);
+  if(acSel) acShowDetail(acSel.date,acSel.eid);
+}
+function acDayStats(ppl,d){
+  const ent=ppl.map(p=>({p,r:p.days[d]})).filter(x=>x.r);
+  const exp=ent.filter(x=>ATT_EXPECTED.includes(x.r.s));
+  return {ent,exp,
+    arr:exp.filter(x=>x.r.i).length, lv:exp.filter(x=>x.r.l).length,
+    late:exp.filter(x=>x.r.s==='late').length, miss:exp.filter(x=>x.r.s==='absent'||x.r.s==='notYetLate').length,
+    extra:ent.filter(x=>x.r.s==='extra').length};
+}
+function acCalendarHtml(ppl){
+  const dates=acDates(), today=acData.today, single=ppl.length===1;
+  const [y,m]=acData.month.split('/').map(Number), first=new Date(y,m-1,1).getDay();
+  let h='<div style="min-width:560px"><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">'+ATT_WD.map(w=>`<div style="text-align:center;font-size:11px;color:var(--text-soft)">${w}</div>`).join('');
+  for(let i=0;i<first;i++) h+='<div></div>';
+  dates.forEach(d=>{
+    const st=acDayStats(ppl,d), day=Number(d.slice(8)), hol=acData.holidays[d];
+    const sel=acSel&&acSel.date===d&&!acSel.eid;
+    let inner=`<div style="font-size:12px;font-weight:700">${day}${hol?` <span style="font-weight:400;font-size:10px;color:var(--text-soft)">${dupEsc(hol)}</span>`:''}</div>`, bar='', clickable=false;
+    if(single){
+      const r=st.ent[0]&&st.ent[0].r;
+      if(r){ clickable=true; const c=AC_CODE[r.s]||['',  'var(--text-soft)','']; inner+=`<div style="font-size:11px;color:${c[1]}">${(ATT_TAG[r.s]||['',r.s])[1]}${r.s==='late'&&r.lm?' '+r.lm+'分':''}</div><div style="font-size:10px;color:var(--text-soft)">${dupEsc(r.i||'')}${r.o?'–'+dupEsc(r.o):''}</div>`; bar=c[1]; }
+    } else if(st.exp.length||st.extra){
+      clickable=true;
+      if(d>today) inner+=`<div style="font-size:11px;color:var(--text-soft)">應到 ${st.exp.length}</div>`;
+      else inner+=`<div style="font-size:12px">${st.arr} / ${st.exp.length}</div>`+(st.lv?`<div style="font-size:10px;color:var(--deep-blue)">請假 ${st.lv}</div>`:'')+(st.late?`<div style="font-size:10px;color:var(--amber)">遲到 ${st.late}</div>`:'')+(st.miss?`<div style="font-size:10px;color:var(--rose)">未到 ${st.miss}</div>`:'');
+      if(st.extra) inner+=`<div style="font-size:10px;color:var(--text-soft)">非應到 ${st.extra}</div>`;
+      bar=d>today?'':(st.miss?'var(--rose)':'var(--green)');
+    }
+    h+=`<div style="background:${clickable?'var(--surface)':'transparent'};border:${sel?'2px solid var(--deep-blue)':'1px '+(clickable?'solid':'dashed')+' var(--border)'};border-radius:6px;min-height:62px;padding:4px 5px;${clickable?'cursor:pointer':'color:var(--text-soft)'}" ${clickable?`onclick="acPick('${d}','')"`:''}>${inner}${bar?`<div style="height:4px;border-radius:2px;margin-top:3px;background:${bar}"></div>`:''}</div>`;
+  });
+  return h+'</div></div>';
+}
+function acMatrixHtml(ppl){
+  const dates=acDates(), today=acData.today;
+  let h='<table style="border-collapse:collapse;font-size:11px;min-width:100%"><thead><tr><th style="position:sticky;left:0;background:var(--surface);text-align:left;padding:4px 8px;min-width:76px">人員</th>'+dates.map(d=>{
+    const wk=attWeekday(d), off=wk==='日'||wk==='六'||acData.holidays[d]==='休息';
+    return `<th style="padding:2px 0;min-width:26px;font-weight:400;color:${off?'var(--rose)':'var(--text-soft)'};${d===today?'border-bottom:2px solid var(--deep-blue)':''}">${Number(d.slice(8))}<br><span style="font-size:10px">${wk}</span></th>`;}).join('')+'</tr></thead><tbody>';
+  ppl.forEach(p=>{
+    h+=`<tr><td style="position:sticky;left:0;background:var(--surface);padding:4px 8px;font-size:12px;font-weight:700;white-space:nowrap">${dupEsc(p.name)}</td>`;
+    dates.forEach(d=>{
+      const r=p.days[d], wk=attWeekday(d), off=wk==='日'||wk==='六'||acData.holidays[d]==='休息';
+      if(!r){ h+=`<td style="border:1px solid var(--border);${off?'background:var(--bg)':''}"></td>`; return; }
+      const c=AC_CODE[r.s]||['?','var(--text-soft)',''];
+      h+=`<td style="border:1px solid var(--border);text-align:center;cursor:pointer;color:${c[1]};background:${c[2]};font-weight:700;${acSel&&acSel.date===d&&acSel.eid===p.eid?'outline:2px solid var(--deep-blue)':''}" onclick="acPick('${d}','${dupEsc(p.eid)}')">${c[0]}${r.l&&r.s!=='leave'?'<sup style="font-size:8px">假</sup>':''}</td>`;
+    });
+    h+='</tr>';
+  });
+  return h+'</tbody></table>';
+}
+function acPick(d,eid){ acSel={date:d,eid:eid}; acRender(); }
+function acShowDetail(d,eid){
+  const card=document.getElementById('ac-detail-card'), box=document.getElementById('ac-detail');
+  card.style.display='block';
+  const ppl=acFiltered();
+  let head=`<div style="font-weight:700;margin-bottom:6px">${dupEsc(d)}（${attWeekday(d)}）${acData.holidays[d]?' · '+dupEsc(acData.holidays[d]):''}</div>`;
+  const line=(p,r)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--border)"><span><b>${dupEsc(p.name)}</b> <span style="color:var(--text-soft);font-size:11px">${dupEsc(p.dept)}　${dupEsc(attDetailText(r))}</span></span>${attTag(r)}</div>`;
+  if(eid){
+    const p=ppl.find(x=>x.eid===eid), r=p&&p.days[d];
+    box.innerHTML=head+(r?line(p,r):'<div style="color:var(--text-soft)">這天沒有應出勤或出勤紀錄</div>'); return;
+  }
+  const st=acDayStats(ppl,d);
+  const sec=(title,items)=>items.length?`<div style="margin-top:8px;font-size:12px;color:var(--text-soft)">${title}（${items.length}）</div>`+items.map(x=>line(x.p,x.r)).join(''):'';
+  box.innerHTML=head+`<div style="font-size:12px;color:var(--text-soft)">應到 ${st.exp.length}　實到 ${st.arr}　請假 ${st.lv}　遲到 ${st.late}　未到 ${st.miss}</div>`
+    +sec('未到／尚未到',st.exp.filter(x=>['absent','notYet','notYetLate'].includes(x.r.s)))
+    +sec('遲到',st.exp.filter(x=>x.r.s==='late'))
+    +sec('請假（含部分時段）',st.exp.filter(x=>x.r.l))
+    +sec('準時',st.exp.filter(x=>x.r.s==='ok'))
+    +sec('缺下班卡',st.exp.filter(x=>x.r.no))
+    +sec('非應到日出勤',st.ent.filter(x=>x.r.s==='extra'))
+    +(d>acData.today?sec('預定應到',st.exp.filter(x=>x.r.s==='planned')):'');
+}
+
+// ── 排班月表 ─────────────────────────────────────────────────────
+let rmData=null, rmEditing=null;
+function rmInit(){
+  const m=document.getElementById('rm-month');
+  if(!m.value) m.value=todayKey().slice(0,7).replace('/','-');
+  rmLoad();
+}
+function rmShift(n){
+  const m=document.getElementById('rm-month'); const [y,mm]=m.value.split('-').map(Number);
+  const d=new Date(y,mm-1+n,1); m.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); rmLoad();
+}
+async function rmLoad(){
+  const body=document.getElementById('rm-body'); rmCloseEdit();
+  body.innerHTML='<div class="empty-state">載入中…</div>';
+  try{
+    rmData=await api('get_roster_month',{month:document.getElementById('rm-month').value.replace('-','/')});
+    const depts=[...new Set(rmData.people.map(p=>p.dept).filter(Boolean))];
+    const dsel=document.getElementById('rm-dept'), cur=dsel.value;
+    dsel.innerHTML='<option value="">全部部門</option>'+depts.map(d=>`<option value="${dupEsc(d)}">${dupEsc(d)}</option>`).join('');
+    dsel.value=depts.includes(cur)?cur:'';
+    rmRender();
+  }catch(e){ body.innerHTML=`<div class="empty-state">載入失敗：${dupEsc(e.message)}</div>`; }
+}
+function rmDates(){ const [y,m]=rmData.month.split('/').map(Number); const n=new Date(y,m,0).getDate(); return Array.from({length:n},(_,i)=>`${y}/${String(m).padStart(2,'0')}/${String(i+1).padStart(2,'0')}`); }
+function rmRender(){
+  if(!rmData) return;
+  const dept=document.getElementById('rm-dept').value, body=document.getElementById('rm-body');
+  const ppl=rmData.people.filter(p=>!dept||p.dept===dept);
+  if(!ppl.length){ body.innerHTML='<div class="empty-state">這個月沒有排班制人員。<br>請先到「員工總覽」把工讀生／兼職設為排班制。</div>'; return; }
+  const dates=rmDates();
+  let h='<table style="border-collapse:collapse;font-size:11px;min-width:100%"><thead><tr><th style="position:sticky;left:0;background:var(--surface);text-align:left;padding:4px 8px;min-width:76px">人員</th>'+dates.map(d=>{
+    const wk=attWeekday(d), off=wk==='日'||wk==='六'||rmData.holidays[d]==='休息';
+    return `<th style="padding:2px 0;min-width:40px;font-weight:400;color:${off?'var(--rose)':'var(--text-soft)'}">${Number(d.slice(8))}<br><span style="font-size:10px">${wk}</span></th>`;}).join('')+'<th style="padding:2px 6px;font-weight:400;color:var(--text-soft);min-width:44px">天數</th></tr></thead><tbody>';
+  ppl.forEach(p=>{
+    h+=`<tr><td style="position:sticky;left:0;background:var(--surface);padding:4px 8px;font-size:12px;font-weight:700;white-space:nowrap">${dupEsc(p.name)}</td>`;
+    let cnt=0;
+    dates.forEach(d=>{
+      const r=p.days[d], wk=attWeekday(d), off=wk==='日'||wk==='六'||rmData.holidays[d]==='休息';
+      const selected=rmEditing&&rmEditing.eid===p.eid&&rmEditing.date===d;
+      if(r) cnt++;
+      h+=`<td style="border:1px solid var(--border);text-align:center;cursor:pointer;height:36px;line-height:1.25;${r?'background:var(--blue-lo);color:var(--deep-blue)':(off?'background:var(--bg)':'')};${selected?'outline:2px solid var(--deep-blue)':''}" onclick="rmEdit('${dupEsc(p.eid)}','${d}')">${r?`${dupEsc(r.s.slice(0,5))}<br>${dupEsc(r.e.slice(0,5))}`:''}</td>`;
+    });
+    h+=`<td style="border:1px solid var(--border);text-align:center;font-weight:700">${cnt}</td></tr>`;
+  });
+  body.innerHTML=h+'</tbody></table>';
+}
+function rmEdit(eid,date){
+  const p=rmData.people.find(x=>x.eid===eid); if(!p) return;
+  const r=p.days[date]; rmEditing={eid,date,exists:!!r};
+  document.getElementById('rm-edit-card').style.display='block';
+  document.getElementById('rm-edit-title').textContent=`${p.name}　${date}（${attWeekday(date)}）${rmData.holidays[date]?' · '+rmData.holidays[date]:''}　${r?'修改排班':'新增排班'}`;
+  document.getElementById('rm-from').value=r?r.s.slice(0,5):'09:00';
+  document.getElementById('rm-to').value=r?r.e.slice(0,5):'18:00';
+  document.getElementById('rm-break').value=r?r.b:60;
+  document.getElementById('rm-note').value=r?(r.n||''):'';
+  document.getElementById('rm-del-btn').style.display=r?'inline-block':'none';
+  document.getElementById('rm-msg').textContent='';
+  rmRender();
+  document.getElementById('rm-edit-card').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function rmCloseEdit(){ rmEditing=null; const c=document.getElementById('rm-edit-card'); if(c) c.style.display='none'; if(rmData) rmRender(); }
+async function rmSave(){
+  if(!rmEditing) return;
+  const msg=document.getElementById('rm-msg');
+  const from=document.getElementById('rm-from').value, to=document.getElementById('rm-to').value;
+  if(!from||!to||to<=from){ msg.textContent='請確認開始與結束時間（結束要晚於開始）'; msg.className='form-msg err'; return; }
+  msg.textContent='儲存中…'; msg.className='form-msg';
+  try{
+    await api('create_work_schedule',{targetEid:rmEditing.eid,workDate:rmEditing.date,scheduledStartAt:from,scheduledEndAt:to,
+      scheduledBreakMinutes:document.getElementById('rm-break').value,note:document.getElementById('rm-note').value.trim()});
+    showToast('✓ 排班已儲存'); await rmLoad();
+  }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
+}
+async function rmDelete(){
+  if(!rmEditing||!rmEditing.exists) return;
+  const p=rmData.people.find(x=>x.eid===rmEditing.eid);
+  if(!confirm(`確定要刪除 ${p?p.name:''} ${rmEditing.date} 的排班嗎？\n刪除後這天不再是應到日，這個人當天將無法打卡。`)) return;
+  const msg=document.getElementById('rm-msg');
+  try{ await api('delete_work_schedule',{targetEid:rmEditing.eid,workDate:rmEditing.date}); showToast('✓ 已刪除排班'); await rmLoad(); }
+  catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
 }
 
 // ── 自動重新登入（若 session 存在）───────────────────────────
