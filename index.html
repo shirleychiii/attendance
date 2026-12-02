@@ -676,6 +676,7 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
     <button class="mode-tab" data-sub="manage" onclick="switchAdminSub('manage',this)"><span id="icon-tab-manage"></span> 員工資料</button>
     <button class="mode-tab" data-sub="directory" id="tab-directory" onclick="switchAdminSub('directory',this)" style="display:none"><span id="icon-tab-directory"></span> 員工總覽</button>
     <button class="mode-tab" data-sub="companyoverview" id="tab-companyoverview" onclick="switchAdminSub('companyoverview',this)" style="display:none"><span id="icon-tab-companyoverview"></span> 出勤管理</button>
+    <button class="mode-tab" data-sub="rosterbatch" id="tab-rosterbatch" onclick="switchAdminSub('rosterbatch',this)" style="display:none"><span id="icon-tab-rosterbatch"></span> 批次排班</button>
     <button class="mode-tab" data-sub="leavegrant" id="tab-leavegrant" onclick="switchAdminSub('leavegrant',this)" style="display:none"><span id="icon-tab-leavegrant"></span> 假別授權</button>
     <button class="mode-tab" data-sub="latemanage" id="tab-latemanage" onclick="switchAdminSub('latemanage',this)" style="display:none"><span id="icon-tab-latemanage"></span> 遲到與PIP</button>
     <button class="mode-tab" data-sub="settings" id="tab-settings" onclick="switchAdminSub('settings',this)"><span id="icon-tab-settings"></span> 設定</button>
@@ -874,6 +875,57 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
       <div id="co-month-row"><div class="form-label-sm">月份</div><input type="month" id="co-month" class="form-input" onchange="loadCompanyOverview()"></div>
     </div></div>
     <div class="card" style="overflow-x:auto"><div id="co-table" class="empty-state">載入中…</div></div>
+  </div>
+
+  <!-- ══ 批次排班（排班制：工讀生／兼職） ══ -->
+  <div id="admin-sub-rosterbatch" style="display:none">
+    <div class="card"><div class="card-inner" style="font-size:11px;color:var(--text-soft);line-height:1.7">
+      一次替多位「排班制」人員建立多天的排班。例如：全部工讀生、每週一二三、9:00–18:00、整個下個月。<br>
+      工讀生打卡規則：<b>沒有排班就不能打卡</b>；最早可提前 30 分鐘打卡（不計工時）；晚於排班開始時間就算遲到（沒有緩衝）；排班結束前不能下班，結束後 30 分鐘內打卡算正常（不計工時）。
+    </div></div>
+    <div class="section-label">1. 選擇人員</div>
+    <div class="card"><div class="card-inner">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:8px"><input type="checkbox" id="rb-all" onchange="rbToggleAll(this.checked)" style="width:18px;height:18px"> 全選</label>
+      <div id="rb-emp-list" style="display:flex;flex-direction:column;gap:6px"><div class="empty-state">載入中…</div></div>
+    </div></div>
+    <div class="section-label">2. 日期範圍與星期</div>
+    <div class="card"><div class="card-inner" style="display:flex;flex-direction:column;gap:12px">
+      <div class="form-row-2">
+        <div><div class="form-label-sm">起日</div><input type="date" id="rb-start" class="form-input" onchange="rbClearPreview()"></div>
+        <div><div class="form-label-sm">迄日</div><input type="date" id="rb-end" class="form-input" onchange="rbClearPreview()"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-secondary" style="width:auto;padding:8px 14px" onclick="rbQuickRange(1)">下個月整月</button>
+        <button class="btn-secondary" style="width:auto;padding:8px 14px" onclick="rbQuickRange(0)">本月整月</button>
+      </div>
+      <div><div class="form-label-sm">每週哪幾天上班</div>
+        <div id="rb-weekdays" style="display:flex;gap:10px;flex-wrap:wrap;font-size:14px"></div></div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px"><input type="checkbox" id="rb-skip-holiday" checked onchange="rbClearPreview()"> 略過「公司工作日曆」標示的休息日／國定假日</label>
+    </div></div>
+    <div class="section-label">3. 上班時間</div>
+    <div class="card"><div class="card-inner" style="display:flex;flex-direction:column;gap:12px">
+      <div class="form-row-2">
+        <div><div class="form-label-sm">開始時間</div><input type="time" id="rb-from" class="form-input" value="09:00" onchange="rbClearPreview()"></div>
+        <div><div class="form-label-sm">結束時間</div><input type="time" id="rb-to" class="form-input" value="18:00" onchange="rbClearPreview()"></div>
+      </div>
+      <div class="form-row-2">
+        <div><div class="form-label-sm">休息分鐘</div><input type="number" id="rb-break" class="form-input" value="60" min="0" onchange="rbClearPreview()"></div>
+        <div><div class="form-label-sm">備註（選填）</div><input type="text" id="rb-note" class="form-input"></div>
+      </div>
+      <div><div class="form-label-sm">如果那天已經有排班</div>
+        <select id="rb-conflict" class="form-select" onchange="rbClearPreview()"><option value="skip">保留原本的排班（略過）</option><option value="overwrite">用這次的時間覆蓋</option></select></div>
+      <div style="border-top:1px solid var(--border);padding-top:12px">
+        <div class="form-label-sm">或：照某個月的排班規律帶入（以上方第一位勾選的人為準）</div>
+        <div style="display:flex;gap:8px;align-items:center"><input type="month" id="rb-copy-month" class="form-input"><button class="btn-secondary" style="width:auto;padding:10px 14px;white-space:nowrap" onclick="rbCopyPattern()">帶入規律</button></div>
+        <div class="form-msg" id="rb-copy-msg"></div>
+      </div>
+    </div></div>
+    <button class="btn-secondary" style="width:100%" onclick="rbPreview()">預覽要建立的排班</button>
+    <div class="card" id="rb-preview-card" style="display:none"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
+      <div id="rb-preview" style="font-size:13px;line-height:1.8"></div>
+      <button class="btn-primary" id="rb-create-btn" onclick="rbCreate()">確定建立</button>
+      <div class="form-msg" id="rb-msg"></div>
+    </div></div>
   </div>
 
   <!-- ══ 特殊假別授權 ══ -->
@@ -1412,7 +1464,7 @@ const STATIC_ICON_MAP={
   'icon-tab-hroverview':'barChart',
   'icon-tab-review':'checkCircle','icon-tab-manage':'user','icon-tab-directory':'users',
   'icon-tab-companyoverview':'barChart','icon-tab-leavegrant':'gift','icon-tab-latemanage':'alertCircle',
-  'icon-tab-settings':'settings','icon-tab-reports':'folder',
+  'icon-tab-settings':'settings','icon-tab-reports':'folder','icon-tab-rosterbatch':'calendar',
   'icon-banner-firstlogin':'alertCircle','icon-banner-payroll':'fileText','icon-banner-sickproof':'paperclip',
   'icon-banner-latenotice':'alertCircle','icon-banner-hrbootstrap':'key',
   'icon-mode-office':'building','icon-mode-home':'home','icon-mode-field':'car',
@@ -2140,11 +2192,25 @@ async function doPunchInner(type){
   btn.disabled=true;
   if(!pendingPunch||pendingPunch.type!==type||pendingPunch.date!==today) pendingPunch={type,date:today,requestId:newPunchRequestId()};
   try {
-    const punchResp=await api('create_punch',{
+    const punchResp=await sendPunchWithEarlyLeaveFlow({
       type, time:fmtT(now), mode:currentMode,
       gps:currentGPS||null, requestId:pendingPunch.requestId,
     });
     pendingPunch=null;
+    // 工讀生（排班制）上班遲到：仍然記錄打卡，但當下跳出警告（沒有緩衝期）
+    if(type==='in' && punchResp && punchResp.lateMinutes>0){
+      showResultSheet({
+        icon:'⚠️', iconClass:'icon-pending',
+        typeText:'上班打卡成功・已遲到', typeClass:'pending',
+        big:fmtT(now),
+        sub:`排班上班時間 ${punchResp.scheduledStart}\n您已遲到 ${punchResp.lateMinutes} 分鐘。\n已記錄，將由人事確認。`,
+        loc:`📍 ${currentMode}`,
+        dismissLabel:'我知道了',
+        onDismiss:()=>document.querySelectorAll('.nav-btn')[1].click(),
+      });
+      loadTodayPunch();
+      return;
+    }
     if(punchResp&&punchResp.alreadyRecorded){
       showToast('✓ 您剛才的打卡已經成功記錄，請至打卡紀錄確認時間',4000);
       loadTodayPunch();
@@ -2170,10 +2236,30 @@ async function doPunchInner(type){
       try{ loadTodayPunch(); }catch(_){}
     } else {
       pendingPunch=null; // 後端明確回覆失敗（例如已打過卡、沒有權限）：下次是全新的一次嘗試
-      showToast('⚠ '+e.message);
+      if(e&&e.punchCancelled){ /* 員工自己取消，不用再顯示任何訊息 */ }
+      else if(/^⛔/.test(e.message)){
+        // 打卡時間規則擋下：用醒目的視窗顯示原因與該怎麼做，不是一閃而過的提示
+        showResultSheet({icon:'⛔', iconClass:'icon-pending', typeText:'目前無法打卡', typeClass:'pending', big:'', sub:e.message.replace(/^⛔⏱?\s*/,''), loc:'', dismissLabel:'我知道了'});
+      } else showToast('⚠ '+e.message);
     }
   }
   finally{ btn.disabled=false; }
+}
+
+// 下班時數不足會被後端擋下（訊息以「⛔⏱」開頭）：跳出警告，員工若有緊急狀況可以選擇仍要打卡，
+// 必須填原因；原因會記在打卡備註、寫入審核紀錄，並在通知信中標示。其他規則（沒有排班、超過下班
+// 打卡時間）不能這樣放行。同一次打卡沿用同一個requestId，不會重複寫入。
+async function sendPunchWithEarlyLeaveFlow(payload){
+  try{ return await api('create_punch',payload); }
+  catch(e){
+    if(!/^⛔⏱/.test(e.message)) throw e;
+    const body=e.message.replace(/^⛔⏱?\s*/,'');
+    const go=confirm('⚠ '+body+'\n\n如果有緊急狀況必須提早離開，按「確定」並填寫原因後，仍可打卡下班（會記錄原因並通知公司）。\n不是緊急狀況請按「取消」，繼續工作到時間再打卡；也可以先申請請假。');
+    if(!go){ const c=new Error('cancelled'); c.punchCancelled=true; throw c; }
+    const reason=(prompt('請填寫提早離開的原因（必填）：')||'').trim();
+    if(reason.length<2){ showToast('沒有填寫原因，這次沒有打卡'); const c=new Error('cancelled'); c.punchCancelled=true; throw c; }
+    return await api('create_punch',Object.assign({},payload,{earlyLeaveReason:reason}));
+  }
 }
 
 // 共用的「結果／申請已送出」跳出視窗，供打卡與各類申請共用
@@ -2184,7 +2270,7 @@ function showResultSheet({icon, iconClass, typeText, typeClass, big, sub, loc, d
   const rt=document.getElementById('res-type');
   rt.textContent=typeText; rt.className='result-punch-type '+typeClass;
   document.getElementById('res-time').textContent=big;
-  document.getElementById('res-date').textContent=sub||'';
+  const rd=document.getElementById('res-date'); rd.textContent=sub||''; rd.style.whiteSpace='pre-line';
   document.getElementById('res-loc').textContent=loc||'';
   const btn=document.getElementById('res-dismiss-btn');
   btn.textContent=dismissLabel||'確定';
@@ -2985,6 +3071,7 @@ function loadAdmin(){
   document.getElementById('btn-emp-add-punch').style.display=session.role>=2?'block':'none';
   document.getElementById('btn-emp-add-leave').style.display=session.role>=2?'block':'none';
   document.getElementById('tab-leavegrant').style.display=session.role>=2?'block':'none';
+  document.getElementById('tab-rosterbatch').style.display=(session.role>=2||session.isHrAdmin)?'block':'none';
   // role>=1（非HR的一般主管）也要看得到這頁——後端get_company_attendance_overview已經套用
   // 跟leave/overtime同一套manager scope（getGeneralAdminViewEids），非unrestricted的主管
   // 只會拿到自己直屬部屬的資料，所以這裡開放role1不會變成P0那種越權外洩，是「團隊出勤」
@@ -3016,7 +3103,7 @@ function loadAdmin(){
   if(session.role>=2) loadPayrollOverview();
 }
 
-const ADMIN_SUB_PAGES=['hroverview','review','manage','directory','companyoverview','leavegrant','latemanage','settings','reports'];
+const ADMIN_SUB_PAGES=['hroverview','review','manage','directory','companyoverview','leavegrant','latemanage','settings','reports','rosterbatch'];
 function switchAdminSub(sub, btn){
   document.querySelectorAll('#screen-admin .mode-tab').forEach(b=>b.classList.remove('active'));
   if(btn) btn.classList.add('active');
@@ -3035,6 +3122,7 @@ function switchAdminSub(sub, btn){
   if(sub==='directory'){ loadEmployeeDirectory(); }
   if(sub==='hroverview'){ loadHrOverview(); }
   if(sub==='reports'){ initReportsView(); }
+  if(sub==='rosterbatch'){ rbInit(); }
   currentAdminSub=sub;
   renderDesktopSidebar();
 }
@@ -3070,6 +3158,7 @@ const DESKTOP_SIDEBAR_GROUPS=[
     {label:'任用與排班',icon:'user',kind:'admin',target:'manage'},
     {label:'出勤管理',icon:'clock',kind:'admin',target:'companyoverview'},
     {label:'審核中心',icon:'checkCircle',kind:'admin',target:'review'},
+    {label:'批次排班',icon:'calendar',kind:'admin',target:'rosterbatch'},
     {label:'假別授權',icon:'gift',kind:'admin',target:'leavegrant'},
     {label:'遲到與PIP',icon:'alertCircle',kind:'admin',target:'latemanage',gate:'latemanage'},
     {label:'人事報表',icon:'folder',kind:'admin',target:'reports'},
@@ -6220,6 +6309,117 @@ const submitInFlight={};
     try{ return await orig.apply(this,args); } finally{ submitInFlight[name]=false; }
   };
 });
+
+// ══ 批次排班 ═══════════════════════════════════════════════════
+let rbEmployees=[], rbDates=[], rbBusy=false;
+const RB_WD=['日','一','二','三','四','五','六']; // 與 Date.getDay() 對應
+function rbPad(n){ return String(n).padStart(2,'0'); }
+function rbYmd(y,m,d){ return `${y}/${rbPad(m)}/${rbPad(d)}`; }
+function rbNextMonth(offset){ const n=new Date(); const d=new Date(n.getFullYear(),n.getMonth()+offset,1); return {y:d.getFullYear(),m:d.getMonth()+1}; }
+function rbInit(){
+  const wd=document.getElementById('rb-weekdays');
+  if(!wd.innerHTML){
+    wd.innerHTML=[1,2,3,4,5,6,0].map(i=>`<label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" class="rb-wd" value="${i}" style="width:18px;height:18px" onchange="rbClearPreview()">${RB_WD[i]}</label>`).join('');
+  }
+  if(!document.getElementById('rb-start').value) rbQuickRange(1);
+  const cm=document.getElementById('rb-copy-month');
+  if(!cm.value){ const p=rbNextMonth(0); cm.value=p.y+'-'+rbPad(p.m); }
+  rbLoadEmployees();
+}
+async function rbLoadEmployees(){
+  const el=document.getElementById('rb-emp-list');
+  try{
+    const r=await api('get_roster_employees');
+    rbEmployees=r.employees||[];
+    el.innerHTML=rbEmployees.length?rbEmployees.map(e=>`<label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer"><input type="checkbox" class="rb-emp" value="${dupEsc(e.eid)}" style="width:18px;height:18px" onchange="rbClearPreview()"> ${dupEsc(e.name)}（${dupEsc(e.eid)}）<span style="color:var(--text-soft);font-size:11px">${e.workerCategory==='STUDENT_WORKER'?'工讀生':e.workerCategory==='PART_TIME'?'兼職':''}</span></label>`).join(''):'<div class="empty-state">目前沒有「排班制」的在職人員。請先到「員工總覽」把工讀生設為排班制。</div>';
+  }catch(e){ el.innerHTML='<div class="empty-state">載入失敗：'+dupEsc(e.message)+'</div>'; }
+}
+function rbToggleAll(on){ document.querySelectorAll('.rb-emp').forEach(c=>c.checked=on); rbClearPreview(); }
+function rbQuickRange(offset){
+  const p=rbNextMonth(offset), last=new Date(p.y,p.m,0).getDate();
+  document.getElementById('rb-start').value=`${p.y}-${rbPad(p.m)}-01`;
+  document.getElementById('rb-end').value=`${p.y}-${rbPad(p.m)}-${rbPad(last)}`;
+  rbClearPreview();
+}
+function rbClearPreview(){ document.getElementById('rb-preview-card').style.display='none'; rbDates=[]; }
+function rbSelectedEids(){ return [...document.querySelectorAll('.rb-emp:checked')].map(c=>c.value); }
+function rbSelectedWeekdays(){ return [...document.querySelectorAll('.rb-wd:checked')].map(c=>Number(c.value)); }
+async function rbPreview(){
+  const eids=rbSelectedEids(), wds=rbSelectedWeekdays();
+  const s=document.getElementById('rb-start').value, e=document.getElementById('rb-end').value;
+  const from=document.getElementById('rb-from').value, to=document.getElementById('rb-to').value;
+  const card=document.getElementById('rb-preview-card'), box=document.getElementById('rb-preview'), btn=document.getElementById('rb-create-btn');
+  document.getElementById('rb-msg').textContent='';
+  const fail=m=>{ card.style.display='block'; box.innerHTML='<span style="color:var(--rose)">'+dupEsc(m)+'</span>'; btn.style.display='none'; };
+  if(!eids.length) return fail('請先選擇至少一位人員');
+  if(!s||!e||s>e) return fail('請確認起日與迄日');
+  if(!wds.length) return fail('請勾選每週上班的日子');
+  if(!from||!to||to<=from) return fail('請確認上班開始與結束時間（結束要晚於開始）');
+  const [sy,sm,sd]=s.split('-').map(Number), [ey,em,ed]=e.split('-').map(Number);
+  let holidays={};
+  if(document.getElementById('rb-skip-holiday').checked){
+    try{ (await api('get_holidays')).holidays.forEach(h=>{ if(h.type==='休息') holidays[h.date]=h.name||'休息日'; }); }
+    catch(err){ return fail('讀取公司工作日曆失敗，請稍後再試：'+err.message); }
+  }
+  const dates=[], skipped=[];
+  for(let d=new Date(sy,sm-1,sd); d<=new Date(ey,em-1,ed); d.setDate(d.getDate()+1)){
+    if(!wds.includes(d.getDay())) continue;
+    const ymd=rbYmd(d.getFullYear(),d.getMonth()+1,d.getDate());
+    if(holidays[ymd]) skipped.push(`${ymd.slice(5)}（${holidays[ymd]}）`); else dates.push(ymd);
+  }
+  if(!dates.length) return fail('這個範圍內沒有符合的日期');
+  if(dates.length>93||eids.length*dates.length>1500||eids.length>50) return fail(`一次最多 50 人、93 天、1500 筆；目前是 ${eids.length} 人 × ${dates.length} 天，請縮小範圍分批建立`);
+  rbDates=dates;
+  const names=eids.map(id=>(rbEmployees.find(x=>x.eid===id)||{name:id}).name).join('、');
+  const brk=document.getElementById('rb-break').value||0;
+  const wdText=[1,2,3,4,5,6,0].filter(i=>wds.includes(i)).map(i=>RB_WD[i]).join('、');
+  box.innerHTML=`<b>${eids.length} 位</b>：${dupEsc(names)}<br>期間：${dupEsc(s)} ～ ${dupEsc(e)}，每週${dupEsc(wdText)}<br>時間：${dupEsc(from)}–${dupEsc(to)}，休息 ${dupEsc(brk)} 分鐘<br><b>共 ${dates.length} 天 × ${eids.length} 人 ＝ ${dates.length*eids.length} 筆</b><br><span style="color:var(--text-soft)">日期：${dates.map(d=>d.slice(5)).join('、')}</span>${skipped.length?`<br><span style="color:var(--amber)">已略過休息日：${dupEsc(skipped.join('、'))}</span>`:''}<br><span style="color:var(--text-soft)">${document.getElementById('rb-conflict').value==='overwrite'?'已有排班的日子會被覆蓋':'已有排班的日子會保留原本的'}</span>`;
+  btn.style.display='block'; btn.disabled=false; card.style.display='block';
+}
+async function rbCreate(){
+  if(rbBusy||!rbDates.length) return;
+  const eids=rbSelectedEids();
+  if(!confirm(`確定要建立 ${eids.length} 人 × ${rbDates.length} 天的排班嗎？`)) return;
+  rbBusy=true; const btn=document.getElementById('rb-create-btn'), msg=document.getElementById('rb-msg');
+  btn.disabled=true; btn.textContent='建立中，請稍候…'; msg.textContent=''; msg.className='form-msg';
+  try{
+    const r=await api('batch_create_work_schedule',{eids,dates:rbDates,
+      scheduledStartAt:document.getElementById('rb-from').value, scheduledEndAt:document.getElementById('rb-to').value,
+      scheduledBreakMinutes:document.getElementById('rb-break').value, note:document.getElementById('rb-note').value.trim(),
+      onConflict:document.getElementById('rb-conflict').value});
+    let t='✓ '+r.message;
+    if(r.skippedNotRoster) t+=`\n（有 ${r.skippedNotRoster} 筆因為該日該員工不是排班制而略過）`;
+    if(r.unknownEids&&r.unknownEids.length) t+=`\n找不到員工：${r.unknownEids.join('、')}`;
+    msg.textContent=t; msg.style.whiteSpace='pre-line'; msg.className='form-msg ok';
+    showToast('✓ '+r.message);
+    rbDates=[];
+  }catch(e){ msg.textContent='⚠ '+e.message+'（可能沒有建立成功，請到員工的「排班」頁籤確認後再決定要不要重送）'; msg.className='form-msg err'; }
+  finally{ rbBusy=false; btn.textContent='確定建立'; btn.style.display='none'; }
+}
+// 照某個月的排班規律帶入：統計該月每個星期幾最常見的上下班時間
+async function rbCopyPattern(){
+  const msg=document.getElementById('rb-copy-msg'); msg.className='form-msg'; msg.textContent='';
+  const eids=rbSelectedEids();
+  if(!eids.length){ msg.textContent='請先在上方勾選至少一位人員'; msg.className='form-msg err'; return; }
+  const ym=document.getElementById('rb-copy-month').value;
+  if(!ym){ msg.textContent='請選擇要參考的月份'; msg.className='form-msg err'; return; }
+  const [y,m]=ym.split('-').map(Number);
+  try{
+    const next=new Date(y,m,1);
+    const r=await api('get_work_schedules',{targetEid:eids[0],startDate:rbYmd(y,m,1),endDate:rbYmd(next.getFullYear(),next.getMonth()+1,1)});
+    const list=r.schedules||[];
+    if(!list.length){ msg.textContent='這位人員在 '+ym+' 沒有排班可以參考'; msg.className='form-msg err'; return; }
+    const wdCount={}, combo={};
+    list.forEach(s=>{ const [yy,mm,dd]=s.workDate.split('/').map(Number); const wd=new Date(yy,mm-1,dd).getDay(); wdCount[wd]=(wdCount[wd]||0)+1; const k=`${s.scheduledStartAt}|${s.scheduledEndAt}|${s.scheduledBreakMinutes}`; combo[k]=(combo[k]||0)+1; });
+    const top=Object.entries(combo).sort((a,b)=>b[1]-a[1]);
+    const [from,to,brk]=top[0][0].split('|');
+    document.querySelectorAll('.rb-wd').forEach(c=>{ c.checked=!!wdCount[Number(c.value)]; });
+    document.getElementById('rb-from').value=from; document.getElementById('rb-to').value=to; document.getElementById('rb-break').value=brk;
+    rbClearPreview();
+    msg.textContent=`已帶入：每週${[1,2,3,4,5,6,0].filter(i=>wdCount[i]).map(i=>RB_WD[i]).join('、')}，${from}–${to}，休息 ${brk} 分鐘`+(top.length>1?`（該月有 ${top.length} 種不同時間，只帶入最常見的，請自行確認）`:'');
+    msg.className='form-msg ok';
+  }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
+}
 
 // ── 自動重新登入（若 session 存在）───────────────────────────
 if(session){
