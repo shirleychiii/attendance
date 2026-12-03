@@ -581,6 +581,7 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
       <select id="ot-type" class="form-select" onchange="onOtTypeChange()">
         <option value="提早上班">提早上班</option>
         <option value="加班">加班（延後下班）</option>
+        <option value="休息日出勤">休息日／假日出勤（週末、國定假日、公司休息日上班）</option>
       </select>
     </div>
     <div><div class="form-label-sm">申請日期</div><input type="date" id="ot-date" class="form-input" onchange="renderOtLateOptions()"></div>
@@ -594,6 +595,15 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
         <option value="08:30">08:30</option>
       </select>
       <div style="font-size:11px;color:var(--text-soft);margin-top:5px">※ 核准後，當天原則工時為上班時間 + 9小時（含1小時午休），如需提前下班仍可直接打卡（會標記早退，不會被擋下）</div>
+    </div>
+    <div id="ot-rest-row" style="display:none">
+      <div class="form-label-sm">預計出勤時段</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="ot-rest-start" class="form-select"></select>
+        <span style="color:var(--text-soft)">～</span>
+        <select id="ot-rest-end" class="form-select"></select>
+      </div>
+      <div style="font-size:11px;color:var(--text-soft);margin-top:5px;line-height:1.7">※ 日期請選週六、週日或公司休息日；<strong>核准後才能在那天打卡</strong>。補休時數由主管核准時依實際打卡時間（扣午休）確認，核准後才會進補休餘額。</div>
     </div>
     <div id="ot-late-row" style="display:none">
       <div class="form-label-sm">預計加班至</div>
@@ -2184,9 +2194,9 @@ async function doPunchInner(type){
   // 不會自動認列額外工時。
   const todayWd=punchNow.getDay();
   if(!(await isWorkingDayForPunch(today, todayWd)) && !hasRosterToday){
-    const approvedToday=(await getApprovedOvertimeToday('加班'))||(await getApprovedOvertimeToday('提早上班'));
+    const approvedToday=(await getApprovedOvertimeToday('加班'))||(await getApprovedOvertimeToday('提早上班'))||(await getApprovedOvertimeToday('休息日出勤'));
     if(!approvedToday){
-      showToast(`⚠ 今天不是工作日（例假／休息／國定假日），需先申請加班獲准才能打卡`);
+      showToast(`⚠ 今天不是工作日（例假／休息／國定假日），需先申請「休息日／假日出勤」（或加班）獲准才能打卡`);
       return;
     }
   }
@@ -3340,7 +3350,7 @@ function rcSummaryText(x){
     return `${x.type} · ${days}天${x.unit?'（'+x.unit+'）':''}`;
   }
   if(x.kind==='patch') return `${x.type==='上班卡'?'上班補卡':'下班補卡'} · ${x.time}`;
-  if(x.kind==='overtime') return x.type==='提早上班'?`提早上班 · 預計${x.startTime}上班`:`加班 · 至${x.endTime}`;
+  if(x.kind==='overtime') return x.type==='提早上班'?`提早上班 · 預計${x.startTime}上班`:(x.type==='休息日出勤'?`休息日出勤 · ${x.startTime}～${x.endTime}${x.compensation==='補休'&&x.status==='待審核'?(x.suggestedHours!=null?' · 建議補休 '+x.suggestedHours+' 小時':' · 缺打卡'):''}${otGrantedText(x)?' · '+otGrantedText(x):''}`:`加班 · 至${x.endTime}`);
   if(x.kind==='cancel') return `${x.cancelType}${x.relatedType?'（'+x.relatedType+'）':''}`;
   return '';
 }
@@ -3460,6 +3470,7 @@ const rcKeyOf=x=>x.kind+':'+x.rowIdx;
 // 不能批次核准的原因（空字串＝可以）
 function rcBatchBlockReason(x){
   if(x.kind==='cancel') return '銷假／銷卡會刪改紀錄，請逐筆審核';
+  if(x.kind==='overtime' && x.type==='休息日出勤' && x.compensation==='補休') return '休息日出勤要確認補休時數，請逐筆審核';
   if(x.kind==='leave'){
     if(x.type==='病假' && !x.proofUrl) return '缺看診證明，無法核准';
     const days=Math.round((new Date(x.end)-new Date(x.start))/86400000)+1;
@@ -3557,6 +3568,14 @@ function rcDrawerBodyRows(x){
     rows.push(['開始時間',x.startTime||'—']);
     rows.push(['結束時間',x.endTime||'—']);
     rows.push(['補休或加班費',x.compensation||'—']);
+    if(x.type==='休息日出勤'){
+      rows.push(['這天是',dupEsc(x.dayLabel||'—')]);
+      rows.push(['實際打卡',`${x.punchIn||'（無上班卡）'} ～ ${x.punchOut||'（無下班卡）'}`]);
+      if(x.compensation==='補休'){
+        rows.push(['系統建議補休時數',x.suggestedHours!=null?`<strong>${x.suggestedHours}</strong> 小時（實際打卡時間扣午休，未套用任何進位）`:'無法計算（缺上班或下班打卡），核准時請自行填寫']);
+        if(x.grantedHours) rows.push(['已核給補休',`<strong>${x.grantedHours}</strong> 小時`]);
+      }
+    }
   } else if(x.kind==='cancel'){
     rows.push(['銷除類型',x.cancelType]);
     if(x.relatedType) rows.push(['對應類型',x.relatedType]);
@@ -3574,11 +3593,21 @@ function renderRcDrawer(){
   const needsHighestAdmin = x.kind==='leave' && days>1 && session.role<2;
   const missingProof = x.kind==='leave' && x.type==='病假' && !x.proofUrl;
   let footer='';
+  const isRestOt = x.kind==='overtime' && x.type==='休息日出勤' && x.compensation==='補休';
+  const grantedVal = rcDrawer.granted!==undefined ? rcDrawer.granted : (x.suggestedHours!=null?x.suggestedHours:'');
+  const restNote = (isPending && x.kind==='overtime' && x.type==='休息日出勤' && /例假日|國定假日/.test(x.dayLabel||''))
+    ? '<div style="font-size:12px;color:var(--amber);padding:4px 0 8px">⚠ 例假日、國定假日出勤依法另有工資與補假規定，系統不自動判斷，請您確認後再核准。</div>' : '';
+  const grantedBox = (isPending && isRestOt)
+    ? `${restNote}<div style="margin-top:4px"><div class="form-label-sm">核給補休時數（小時）</div>
+        <input type="number" step="0.5" min="0.5" max="24" class="form-input" id="rc-drawer-granted" value="${grantedVal}" oninput="rcDrawer.granted=this.value">
+        <div style="font-size:11px;color:var(--text-soft);margin-top:4px">預設是系統建議值，可自行調整；和建議值不同時，請在下方「審核備註」寫明原因。核准後這個時數就會進入員工的補休餘額。</div></div>`
+    : restNote;
   if(isPending && needsHighestAdmin){
     footer=`<div style="font-size:12px;color:var(--amber);padding:8px 0">⚠ ${days}天假需最高管理者審核</div>`;
   } else if(isPending){
     footer=`
       ${missingProof?'<div style="font-size:12px;color:var(--amber);padding:4px 0 8px">⚠ 尚未上傳看診證明，需員工補傳後才能核准</div>':''}
+      ${grantedBox}
       <div style="margin-top:4px"><div class="form-label-sm">審核備註（拒絕時必填，核准時選填）</div>
         <input type="text" class="form-input" id="rc-drawer-comment" value="${rcDrawer.comment||''}" oninput="rcDrawer.comment=this.value">
       </div>
@@ -3614,8 +3643,16 @@ async function submitRcReview(status){
   const comment=(d.comment||'').trim();
   if(status==='已拒絕' && !comment){ showToast('⚠ 拒絕時請填寫審核備註'); return; }
   const msg=document.getElementById('rc-drawer-msg');
+  const payload={rowIdx:d.rowIdx, status, reason:comment};
+  const it=d.item;
+  if(status==='已核准' && d.kind==='overtime' && it.type==='休息日出勤' && it.compensation==='補休'){
+    const g=d.granted!==undefined ? d.granted : (it.suggestedHours!=null?it.suggestedHours:'');
+    if(g===''||g===null||!(Number(g)>0)){ showToast('⚠ 請填寫核給補休時數（需大於 0）'); return; }
+    if((it.suggestedHours==null || Math.abs(Number(g)-it.suggestedHours)>0.05) && !comment){ showToast('⚠ 您填的時數和系統建議值不同，請在審核備註寫明原因'); return; }
+    payload.grantedHours=Number(g);
+  }
   try{
-    await api(RC_REVIEW_ACTION[d.kind], {rowIdx:d.rowIdx, status, reason:comment});
+    await api(RC_REVIEW_ACTION[d.kind], payload);
     showToast('✓ 審核完成');
     closeRcDrawer();
     await refreshReviewCenter();
@@ -4978,7 +5015,7 @@ function renderEmpOtList(){
   return ots.map(r=>`
     <div class="leave-req-card">
       <div class="leave-req-header"><span class="leave-req-name">${r.type}</span><span style="font-size:11px;font-weight:700;color:${EMP_HIST_SC[r.status]||'#854F0B'}">${r.status}</span></div>
-      <div class="leave-req-detail">${r.date} · ${r.type==='提早上班'?'預計 '+r.startTime+' 上班':'加班至 '+r.endTime}</div>
+      <div class="leave-req-detail">${r.date} · ${otWhenText(r.type,r.startTime,r.endTime)}${otGrantedText(r)?' · '+otGrantedText(r):''}</div>
     </div>`).join('');
 }
 
@@ -6125,7 +6162,28 @@ function onOtTypeChange(){
   const type=document.getElementById('ot-type').value;
   document.getElementById('ot-early-row').style.display=type==='提早上班'?'block':'none';
   document.getElementById('ot-late-row').style.display=type==='加班'?'block':'none';
+  document.getElementById('ot-rest-row').style.display=type==='休息日出勤'?'block':'none';
   if(type==='加班') renderOtLateOptions();
+  if(type==='休息日出勤') initOtRestOptions();
+}
+// 休息日出勤的預計開始／結束時間選單（30分鐘一格，預設 09:00～18:00）
+function initOtRestOptions(){
+  const st=document.getElementById('ot-rest-start'), en=document.getElementById('ot-rest-end');
+  if(st.options.length) return;
+  const opts=[];
+  for(let m=6*60;m<=23*60+30;m+=30){ const v=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); opts.push(`<option value="${v}">${v}</option>`); }
+  st.innerHTML=opts.join(''); en.innerHTML=opts.join('');
+  st.value='09:00'; en.value='18:00';
+}
+// 加班／提早上班／休息日出勤 的「時間」說明文字（各畫面共用）
+function otWhenText(type,start,end){
+  if(type==='提早上班') return `預計 ${start} 上班`;
+  if(type==='休息日出勤') return `休息日／假日出勤 ${start}～${end}`;
+  return `加班至 ${end}`;
+}
+// 休息日出勤核准後的補充說明（已核給時數）
+function otGrantedText(r){
+  return (r.type==='休息日出勤' && r.status==='已核准' && r.compensation==='補休' && r.grantedHours) ? `核給補休 ${r.grantedHours} 小時` : '';
 }
 
 // 加班起算門檻＝正常下班時間（依申請日當天認列上班時間+當天已核准部分請假動態算）+0.5小時休息；
@@ -6180,8 +6238,8 @@ async function loadOvertime(){
           <span style="font-size:11px;font-weight:700;color:${sc[r.status]||'#854F0B'}">${r.status}</span>
         </div>
         <div class="leave-req-detail">
-          ${r.date} · ${r.type==='提早上班'?'預計 '+r.startTime+' 上班':'加班至 '+r.endTime}
-          <br>原因：${r.note} · ${r.compensation}
+          ${r.date} · ${otWhenText(r.type,r.startTime,r.endTime)}
+          <br>原因：${r.note} · ${r.compensation}${otGrantedText(r)?' · <strong>'+otGrantedText(r)+'</strong>':''}
           ${r.status==='待審核'?'<br><span style="font-size:11px;color:var(--amber)">⏳ 等待主管審核中</span>':''}
           ${r.reviewer?'<br>審核者：'+r.reviewer:''}
           ${r.reason?'<br>審核備註：'+r.reason:''}
@@ -6201,14 +6259,18 @@ async function submitOvertime(){
   if(!date){msg.textContent='請填寫申請日期';msg.className='form-msg err';return;}
   if(!note.trim()){msg.textContent='請填寫申請原因';msg.className='form-msg err';return;}
   try {
-    await api('create_overtime',{type,date,startTime:type==='提早上班'?startTime:'',endTime:type==='加班'?endTime:'',note,compensation});
+    const restStart=document.getElementById('ot-rest-start').value, restEnd=document.getElementById('ot-rest-end').value;
+    if(type==='休息日出勤' && restEnd<=restStart){msg.textContent='結束時間必須晚於開始時間';msg.className='form-msg err';return;}
+    const sendStart=type==='提早上班'?startTime:(type==='休息日出勤'?restStart:'');
+    const sendEnd=type==='加班'?endTime:(type==='休息日出勤'?restEnd:'');
+    await api('create_overtime',{type,date,startTime:sendStart,endTime:sendEnd,note,compensation});
     msg.textContent='✓ 申請已送出，待主管審核';msg.className='form-msg ok';
     document.getElementById('ot-note').value='';
     showResultSheet({
       icon:'⏰', iconClass:'icon-pending',
       typeText:`${type}申請已送出`, typeClass:'pending',
       big:'待審核',
-      sub:`${date} · ${type==='提早上班'?'預計 '+startTime+' 上班':'加班至 '+endTime}`,
+      sub:`${date} · ${otWhenText(type,sendStart,sendEnd)}`,
       loc:'已通知主管審核，結果將以 Email 通知你',
     });
     loadOvertime(); loadAdminBadge();
