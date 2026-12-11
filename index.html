@@ -427,6 +427,9 @@ body{font-size:15px}
   #screen-punch,#screen-records,#screen-leave,#screen-overtime,#screen-profile{max-width:780px}
   .header{justify-content:flex-end}
   .header .logo,#header-logout-btn{display:none !important}
+  /* 還沒登入時沒有側邊欄，頁首的字標要留著 */
+  body:has(#screen-login.active) .header{justify-content:space-between}
+  body:has(#screen-login.active) .header .logo{display:flex !important}
   .desktop-sidebar{padding:22px 14px 14px;border-right:1px solid var(--border)}
   .ds-brand{padding:2px 10px 20px}
   .ds-brand .art-wordmark{width:150px;height:46px}
