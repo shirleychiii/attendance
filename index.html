@@ -381,6 +381,8 @@ body{font-size:15px}
 .btn-punch.state-in{background:var(--deep-blue);color:#fff}
 .btn-punch.state-out{background:var(--blue-lo);color:var(--deep-blue)}
 .btn-punch.state-done{background:var(--bg);color:var(--text-soft);border:1px solid var(--border)}
+.btn-punch.is-busy{background:var(--deep-blue);color:#fff;cursor:wait}
+.is-sending{opacity:.7;cursor:wait}
 .gps-bar{font-size:13px;padding:11px 14px;border-radius:var(--radius-md)}
 .gps-bar.loading{background:var(--bg)}
 .gps-bar .icon{width:16px;height:16px}
@@ -2260,6 +2262,11 @@ async function loadTodayPunch(){
     const result = await api('get_attendance', { month: todayKey().slice(0,7) });
     const today = todayKey();
     todayPunchCache = result.records || [];
+    renderTodayPunch();
+  } catch(e){ console.log('載入打卡狀態失敗:', e); }
+}
+function renderTodayPunch(){
+    const today = todayKey();
     const hasIn  = todayPunchCache.find(r=>r.date===today&&r.type==='上班');
     const hasOut = todayPunchCache.find(r=>r.date===today&&r.type==='下班');
     const inEl=document.getElementById('today-in'), outEl=document.getElementById('today-out'), hrsEl=document.getElementById('today-hrs');
@@ -2274,7 +2281,6 @@ async function loadTodayPunch(){
     else{btnIn.className='btn-punch state-in';btnIn.innerHTML='<span class="punch-icon">'+icon('logIn',{size:22})+'</span><span>上班打卡</span>';}
     if(hasOut){btnOut.className='btn-punch state-done';btnOut.innerHTML='<span class="punch-icon">'+icon('checkCircle',{size:22})+'</span><span>已下班打卡</span>';}
     else{btnOut.className='btn-punch state-out';btnOut.innerHTML='<span class="punch-icon">'+icon('logOut',{size:22})+'</span><span>下班打卡</span>';}
-  } catch(e){ console.log('載入打卡狀態失敗:', e); }
 }
 
 function getGreet(){const h=new Date().getHours();return h<12?'早安':h<18?'午安':'晚安';}
@@ -2308,13 +2314,21 @@ async function doPunch(type){
   punchInFlight=true;
   const bIn=document.getElementById('btn-clock-in'), bOut=document.getElementById('btn-clock-out');
   if(bIn) bIn.disabled=true; if(bOut) bOut.disabled=true;
+  showPunchBusy(type);
   try{ await doPunchInner(type); }
   finally{
     punchInFlight=false;
     if(bIn) bIn.disabled=false; if(bOut) bOut.disabled=false;
-    // 依今日實際紀錄還原按鈕文字（失敗或被擋掉時，不要停在「打卡中…」）
+    // 先用手邊的紀錄立刻還原按鈕（成功時已含這次打卡），再跟伺服器對一次
+    renderTodayPunch();
     try{ await loadTodayPunch(); }catch(_){}
   }
+}
+// 按下打卡的瞬間就換成「打卡中」——查規則、寫資料要好幾秒，沒有反應大家會以為沒按到而重按或去補卡
+function showPunchBusy(type){
+  const b=document.getElementById(type==='in'?'btn-clock-in':'btn-clock-out'); if(!b) return;
+  b.className='btn-punch '+(type==='in'?'state-in':'state-out')+' is-busy';
+  b.innerHTML='<span class="punch-icon"><span class="spinner"></span></span><span>打卡中，請稍候</span>';
 }
 async function doPunchInner(type){
   const today=todayKey();
@@ -2325,16 +2339,22 @@ async function doPunchInner(type){
   const punchNow=new Date(), hm=punchNow.getHours()*60+punchNow.getMinutes();
   // 排班模式／今日排班一律取「當下」的後端資料（refreshShiftDefs內的get_my_profile），不用
   // session裡登入時存的scheduleModel——任用條件可能在登入後才換版本，過期值不能拿來放行。
-  await refreshShiftDefs();
+  // 打卡前要查的資料「同時」去拿（原本一個等一個：下班打卡要排隊查 5 趟才真正打卡）
+  let otPromise=null, leavePromise=null;
+  const otList=()=>otPromise||(otPromise=api('get_overtime_requests').catch(()=>({requests:[]})));
+  const leaveToday=()=>leavePromise||(leavePromise=getApprovedLeaveToday());
+  const shiftReady=refreshShiftDefs();
+  const workingDay=isWorkingDayForPunch(today, punchNow.getDay());
+  if(type==='out'){ otList(); leaveToday(); }
+  await shiftReady;
   const isRosterNow=!!(freshPunchProfile && freshPunchProfile.scheduleModel==='ROSTER');
   const hasRosterToday=!!(isRosterNow && freshPunchProfile.todaySchedule);
   // ── 例假日／休息日：沒有事先核准的加班或提早上班申請就不能打卡 ──
   // 例外：ROSTER員工當天有有效排班（後端確認、CONFIRMED）＝這天本來就要上班，可以打卡。
   // 這只放行「能不能打卡」，不等於核准假日加班——超出排班的時間仍交給既有roster計算標記待複核，
   // 不會自動認列額外工時。
-  const todayWd=punchNow.getDay();
-  if(!(await isWorkingDayForPunch(today, todayWd)) && !hasRosterToday){
-    const approvedToday=(await getApprovedOvertimeToday('加班'))||(await getApprovedOvertimeToday('提早上班'))||(await getApprovedOvertimeToday('休息日出勤'));
+  if(!(await workingDay) && !hasRosterToday){
+    const approvedToday=(await getApprovedOvertimeToday('加班',otList()))||(await getApprovedOvertimeToday('提早上班',otList()))||(await getApprovedOvertimeToday('休息日出勤',otList()));
     if(!approvedToday){
       showToast(`⚠ 今天不是工作日（例假／休息／國定假日），需先申請「休息日／假日出勤」（或加班）獲准才能打卡`);
       return;
@@ -2348,7 +2368,7 @@ async function doPunchInner(type){
     // 早退／遲到都允許打卡（只註記，不擋下）；只有「延後下班」超過核准或門檻時間才擋下。
     // ROSTER員工不套用這條（它是A/B班的正常下班時間＋30分鐘），排班結束後的打卡照樣保存，
     // 超出排班的部分由computeRosterDayFacts標記待複核，不自動認列。
-    const approvedOT=await getApprovedOvertimeToday('加班');
+    const approvedOT=await getApprovedOvertimeToday('加班',otList());
     let latestOut;
     if(approvedOT){
       latestOut=parseInt(approvedOT.endTime.split(':')[0])*60+parseInt(approvedOT.endTime.split(':')[1]);
@@ -2356,8 +2376,8 @@ async function doPunchInner(type){
       // 沒有核准加班時，門檻＝正常下班時間+0.5小時休息；正常下班時間不受請假影響，只依「認列
       // 上班時間」（早於彈性上班一律夾到彈性上班開始，除非有核准的提早上班；請假能解釋的遲到
       // 空窗會讓認列時間往前推）計算
-      const approvedEarly=await getApprovedOvertimeToday('提早上班');
-      const todayLeaves=await getApprovedLeaveToday();
+      const approvedEarly=await getApprovedOvertimeToday('提早上班',otList());
+      const todayLeaves=await leaveToday();
       const{intervals:leaveIntervalsToday}=leaveIntervalsForDate(sh,todayLeaves,today);
       const recognizedIn=hasIn?recognizedStartMin(sh,shMin(hasIn.time),approvedEarly?shMin(approvedEarly.startTime):null,leaveIntervalsToday):null;
       latestOut=normalEndMin(sh,recognizedIn)+30;
@@ -2392,7 +2412,6 @@ async function doPunchInner(type){
   }
   const now=new Date();
   const btn=type==='in'?document.getElementById('btn-clock-in'):document.getElementById('btn-clock-out');
-  btn.innerHTML='<span class="punch-icon">⏳</span><span>打卡中…</span>';
   btn.disabled=true;
   if(!pendingPunch||pendingPunch.type!==type||pendingPunch.date!==today) pendingPunch={type,date:today,requestId:newPunchRequestId()};
   try {
@@ -2401,6 +2420,9 @@ async function doPunchInner(type){
       gps:currentGPS||null, requestId:pendingPunch.requestId,
     });
     pendingPunch=null;
+    const punchLabel=type==='in'?'上班':'下班';
+    if(!(punchResp&&punchResp.alreadyRecorded) && !todayPunchCache.some(r=>r.date===today&&r.type===punchLabel))
+      todayPunchCache.push({date:today,type:punchLabel,time:fmtT(now),mode:currentMode});
     // 工讀生（排班制）上班遲到：仍然記錄打卡，但當下跳出警告（沒有緩衝期）
     if(type==='in' && punchResp && punchResp.lateMinutes>0){
       showResultSheet({
@@ -2575,10 +2597,10 @@ async function submitCancelLeave(){
 }
 
 // 取得今日已核准的加班/提早上班申請
-async function getApprovedOvertimeToday(type){
+async function getApprovedOvertimeToday(type, listPromise){
   try{
     const today=todayKey();
-    const result=await api('get_overtime_requests');
+    const result=await (listPromise||api('get_overtime_requests'));
     const req=(result.requests||[]).find(r=>r.type===type&&r.date===today&&r.status==='已核准');
     return req||null;
   }catch(e){ return null; }
@@ -6960,6 +6982,20 @@ async function rmDelete(){
   try{ await api('delete_work_schedule',{targetEid:rmEditing.eid,workDate:rmEditing.date}); showToast('✓ 已刪除排班'); await rmLoad(); }
   catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
 }
+
+// ── 送出防呆：按下去立刻鎖住按鈕並顯示「送出中」，避免以為沒反應而重按、送出兩筆 ──
+['submitPatch','submitCancelPunch','submitOvertime','submitLeave','submitCancelLeave','submitEmpAddPunch','submitEmpAddLeave'].forEach(name=>{
+  const run=window[name]; if(typeof run!=='function') return;
+  let sending=false;
+  window[name]=async function(...args){
+    if(sending) return;
+    sending=true;
+    const btn=document.querySelector(`button[onclick="${name}()"]`), html=btn?btn.innerHTML:'';
+    if(btn){ btn.disabled=true; btn.classList.add('is-sending'); btn.innerHTML='送出中，請稍候…'; }
+    try{ return await run.apply(this,args); }
+    finally{ sending=false; if(btn){ btn.disabled=false; btn.classList.remove('is-sending'); btn.innerHTML=html; } }
+  };
+});
 
 // ── 自動重新登入（若 session 存在）───────────────────────────
 if(session){
