@@ -112,6 +112,35 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
 .record-loc{font-size:12px;color:var(--text-soft)}
 .empty-state{padding:36px;text-align:center;color:var(--text-soft);font-size:13px}
 /* Leave */
+/* 我的班表（月曆）＋首頁排班通知 */
+.rm-chk{position:absolute;top:2px;right:2px;width:11px;height:11px;border:1.5px solid #8aa3bf;border-radius:3px;background:#fff}
+.rm-chk.on{background:var(--deep-blue);border-color:var(--deep-blue)}
+.rm-chk.on::after{content:'';position:absolute;left:2.5px;top:0;width:3px;height:6px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.rb-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:4px}
+.rb-cal .rb-wd{font-size:11px;color:var(--text-soft);text-align:center;font-weight:700}
+.rb-cal label,.rb-cal .rb-off{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;border-radius:8px;font-size:12px;border:1px solid var(--border)}
+.rb-cal label{cursor:pointer;background:var(--blue-lo);border-color:#b7cbe0;color:var(--deep-blue);font-weight:700}
+.rb-cal label.unpicked{background:var(--surface);color:var(--text-soft);font-weight:400;text-decoration:line-through}
+.rb-cal .rb-off{color:#c9c6c2;border-style:dashed}
+.rb-cal .rb-blank{visibility:hidden}
+.rb-cal input{width:15px;height:15px;margin:0}
+.mr-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+.mr-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.mr-wd{font-size:11px;font-weight:700;color:var(--text-soft);text-align:center;padding:2px 0}
+.mr-cell{min-height:58px;border:1px solid var(--border);border-radius:8px;padding:4px 3px;background:var(--surface);position:relative;font-size:11px;line-height:1.25}
+.mr-cell.blank{border:none;background:transparent}
+.mr-cell.on{background:var(--blue-lo);border-color:#b7cbe0}
+.mr-cell.today{outline:2px solid var(--deep-blue);outline-offset:-1px}
+.mr-d{font-weight:700;font-size:12px;color:var(--charcoal)}
+.mr-t{color:var(--deep-blue);font-weight:600;margin-top:2px;word-break:keep-all}
+.mr-new{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--rose)}
+.mr-sum{font-size:12.5px;color:var(--text-soft);margin-top:10px}
+.roster-home{border:1.5px solid #b7cbe0}
+.roster-home .rh-next{font-size:14px;color:var(--charcoal)}
+.roster-home .rh-next b{color:var(--deep-blue)}
+.roster-home .rh-notice{background:var(--blue-lo);color:var(--deep-blue);border-radius:8px;padding:9px 12px;font-size:13.5px;font-weight:600}
+.roster-home .rh-btns{display:flex;gap:8px;flex-wrap:wrap}
+.roster-home .rh-btns button{width:auto;padding:8px 14px}
 .leave-badge-item{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:12px;margin-bottom:8px}
 .leave-badge-item:last-child{margin-bottom:0}
 .lb-left{display:flex;flex-direction:column;gap:2px}
@@ -507,6 +536,8 @@ body{font-size:15px}
   <div class="first-login-banner" id="hr-bootstrap-banner" style="display:none;background:var(--blue-lo);color:var(--deep-blue);cursor:pointer" onclick="document.getElementById('nav-admin').click();switchAdminSub('settings',document.getElementById('tab-settings'))">
     <span id="icon-banner-hrbootstrap"></span> 系統目前沒有任何HR最高管理員，請前往設定頁完成首次設定（點擊前往）
   </div>
+  <!-- 排班制（工讀／兼職）才會出現：下次上班時間＋排班異動通知 -->
+  <div class="card roster-home" id="roster-home-card" style="display:none"><div class="card-inner" id="roster-home-body" style="display:flex;flex-direction:column;gap:10px"></div></div>
   <div class="hero-card">
     <div class="hero-text">
       <div class="hero-greet" id="pf-name"></div>
@@ -581,7 +612,7 @@ body{font-size:15px}
     <div class="mini-badge" id="mini-badge-screen-records"></div>
   </div>
   <div id="my-roster-section" style="display:none">
-    <div class="section-label">本週排班</div>
+    <div class="section-label">我的班表</div>
     <div class="card"><div id="my-roster-card"><div class="empty-state">載入中…</div></div></div>
   </div>
   <div class="section-label">本月出勤總覽</div>
@@ -614,6 +645,7 @@ body{font-size:15px}
     <div>
       <div class="form-label-sm">假別</div>
       <select id="leave-type" class="form-select" onchange="onLeaveTypeChange()">
+        <option value="" selected>請選擇假別</option>
         <option value="特休">特休</option>
         <option value="病假">病假</option>
         <option value="事假">事假</option>
@@ -817,17 +849,17 @@ body{font-size:15px}
 
   <div class="mode-tabs-grid">
     <button class="mode-tab" data-sub="hroverview" onclick="switchAdminSub('hroverview',this)"><span id="icon-tab-hroverview"></span> 人事總覽</button>
-    <button class="mode-tab active" data-sub="review" onclick="switchAdminSub('review',this)"><span id="icon-tab-review"></span> 審核中心</button>
-    <button class="mode-tab" data-sub="manage" onclick="switchAdminSub('manage',this)"><span id="icon-tab-manage"></span> 員工資料</button>
     <button class="mode-tab" data-sub="directory" id="tab-directory" onclick="switchAdminSub('directory',this)" style="display:none"><span id="icon-tab-directory"></span> 員工總覽</button>
+    <button class="mode-tab" data-sub="manage" onclick="switchAdminSub('manage',this)"><span id="icon-tab-manage"></span> 員工資料</button>
+    <button class="mode-tab active" data-sub="review" onclick="switchAdminSub('review',this)"><span id="icon-tab-review"></span> 審核中心</button>
+    <button class="mode-tab" data-sub="leavegrant" id="tab-leavegrant" onclick="switchAdminSub('leavegrant',this)" style="display:none"><span id="icon-tab-leavegrant"></span> 假別授權</button>
     <button class="mode-tab" data-sub="companyoverview" id="tab-companyoverview" onclick="switchAdminSub('companyoverview',this)" style="display:none"><span id="icon-tab-companyoverview"></span> 出勤管理</button>
     <button class="mode-tab" data-sub="attcalendar" id="tab-attcalendar" onclick="switchAdminSub('attcalendar',this)" style="display:none"><span id="icon-tab-attcalendar"></span> 出勤月曆</button>
+    <button class="mode-tab" data-sub="latemanage" id="tab-latemanage" onclick="switchAdminSub('latemanage',this)" style="display:none"><span id="icon-tab-latemanage"></span> 遲到與PIP</button>
     <button class="mode-tab" data-sub="rostermonth" id="tab-rostermonth" onclick="switchAdminSub('rostermonth',this)" style="display:none"><span id="icon-tab-rostermonth"></span> 排班月表</button>
     <button class="mode-tab" data-sub="rosterbatch" id="tab-rosterbatch" onclick="switchAdminSub('rosterbatch',this)" style="display:none"><span id="icon-tab-rosterbatch"></span> 批次排班</button>
-    <button class="mode-tab" data-sub="leavegrant" id="tab-leavegrant" onclick="switchAdminSub('leavegrant',this)" style="display:none"><span id="icon-tab-leavegrant"></span> 假別授權</button>
-    <button class="mode-tab" data-sub="latemanage" id="tab-latemanage" onclick="switchAdminSub('latemanage',this)" style="display:none"><span id="icon-tab-latemanage"></span> 遲到與PIP</button>
-    <button class="mode-tab" data-sub="settings" id="tab-settings" onclick="switchAdminSub('settings',this)"><span id="icon-tab-settings"></span> 設定</button>
     <button class="mode-tab" data-sub="reports" onclick="switchAdminSub('reports',this)"><span id="icon-tab-reports"></span> 人事報表</button>
+    <button class="mode-tab" data-sub="settings" id="tab-settings" onclick="switchAdminSub('settings',this)"><span id="icon-tab-settings"></span> 設定</button>
   </div>
 
   <!-- ══ 人事總覽（人事模組landing頁，小型摘要，不是審核中心的複製） ══ -->
@@ -982,6 +1014,7 @@ body{font-size:15px}
     </div></div>
     <div class="card" id="emp-add-leave-form" style="display:none"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
       <select id="eal-type" class="form-select">
+        <option value="" selected>請選擇假別</option>
         <option value="特休">特休</option>
         <option value="病假">病假</option>
         <option value="事假">事假</option>
@@ -1053,8 +1086,24 @@ body{font-size:15px}
         <input type="month" id="rm-month" class="form-input" style="width:auto" onchange="rmLoad()">
         <button class="icon-btn" aria-label="下個月" style="width:auto;padding:6px 12px" onclick="rmShift(1)">下個月 ›</button>
         <select id="rm-dept" class="form-select" style="width:auto" onchange="rmRender()"><option value="">全部部門</option></select>
+        <button class="btn-secondary" id="rm-multi-btn" style="width:auto;padding:8px 16px;margin-left:auto" onclick="rmToggleMulti()">多選</button>
       </div>
-      <div style="font-size:12px;color:var(--text-soft);line-height:1.7">藍色格子＝有排班（上方開始、下方結束時間）。點格子可以新增、修改或刪除；灰底＝週末或公司休息日。要一次排很多天，請用「批次排班」。</div>
+      <div style="font-size:12px;color:var(--text-soft);line-height:1.7">藍色格子＝有排班（上方開始、下方結束時間）。點格子可以新增、修改或刪除；灰底＝週末或公司休息日。要一次排很多天，請用「批次排班」。按「多選」可以一次勾很多格，再一起刪除或改成同一個時間。</div>
+    </div></div>
+    <div class="card" id="rm-multi-bar" style="display:none;border:1.5px solid #b7cbe0"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:13px;line-height:1.7"><b>多選模式</b>：點格子勾選／取消；點人名＝勾選這個人本月所有排班；點日期＝勾選這一天所有人。<span id="rm-sel-count" style="color:var(--deep-blue);font-weight:700"></span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <div><div class="form-label-sm">開始</div><input type="time" id="rm-m-from" class="form-input" value="09:00" style="width:auto"></div>
+        <div><div class="form-label-sm">結束</div><input type="time" id="rm-m-to" class="form-input" value="18:00" style="width:auto"></div>
+        <div><div class="form-label-sm">休息分鐘</div><input type="number" id="rm-m-break" class="form-input" value="60" min="0" style="width:90px"></div>
+        <div style="flex:1;min-width:120px"><div class="form-label-sm">備註（選填）</div><input type="text" id="rm-m-note" class="form-input"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-primary" id="rm-m-apply" style="width:auto;padding:10px 18px" onclick="rmMultiApply()">選取的格子改成這個時間</button>
+        <button class="btn-secondary" id="rm-m-del" style="width:auto;padding:10px 18px;color:var(--rose);border-color:var(--rose-lo)" onclick="rmMultiDelete()">刪除選取的排班</button>
+        <button class="btn-secondary" style="width:auto;padding:10px 18px" onclick="rmClearSel()">清除勾選</button>
+      </div>
+      <div class="form-msg" id="rm-m-msg"></div>
     </div></div>
     <div class="card" style="overflow-x:auto"><div id="rm-body" class="card-inner"><div class="empty-state">載入中…</div></div></div>
     <div class="card" id="rm-edit-card" style="display:none"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
@@ -1355,15 +1404,27 @@ body{font-size:15px}
   <div id="admin-sub-reports" style="display:none">
     <div class="section-label">人事與出勤報表</div>
     <div class="card"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
-      <div><div class="form-label-sm">報表月份</div><input type="month" id="report-month" class="form-input"></div>
+      <div><div class="form-label-sm">報表月份</div><input type="month" id="report-month" class="form-input" onchange="cxReset()"></div>
     </div></div>
+    <div class="section-label">勞資顧問報表（下載後可直接寄給顧問）</div>
+    <div class="card dw-wide" id="cx-card"><div class="card-inner" style="display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:12.5px;color:var(--text-soft);line-height:1.75">系統會用「B 人力資源部／瑞基偉勞基顧問」資料夾裡<b>最近一次的顧問檔案</b>當底稿，只換掉這個月的資料（姓名、身分證字號、日期、班別、薪資數字），顧問的公式、巨集和格式都不動。下載前會先讓你確認內容。<br>寄給顧問之後，請把那份檔案放回同一個資料夾，下個月系統就會用它當底稿。</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-secondary" id="btn-cx-f1" style="width:auto;padding:9px 16px;display:none" onclick="cxPrepare('f1')">F1 薪資勞健保</button>
+        <button class="btn-secondary" id="btn-cx-f2" style="width:auto;padding:9px 16px" onclick="cxPrepare('f2')">F2 請假紀錄</button>
+        <button class="btn-secondary" id="btn-cx-f3" style="width:auto;padding:9px 16px" onclick="cxPrepare('f3')">F3 排班班表</button>
+      </div>
+      <div class="form-msg" id="cx-msg"></div>
+      <div id="cx-panel"></div>
+    </div></div>
+    <div class="section-label">其他報表</div>
     <!-- Desktop：真正的report center表格（報表名稱｜格式｜狀態｜操作），不是手機版按鈕拉寬 -->
     <div class="card dw-wide" id="reports-desktop-table" style="display:none;overflow-x:auto"><table class="data-table">
       <thead><tr><th>報表名稱</th><th>格式</th><th>狀態／最後產生</th><th></th></tr></thead>
       <tbody>
         <tr><td>出勤考核表</td><td><span class="status-pill accent">PDF</span></td><td class="meta-text">—</td><td style="text-align:right"><button class="action-btn btn-secondary" style="width:auto;padding:7px 14px" onclick="startPdfReview()">產生</button></td></tr>
-        <tr><td>請假紀錄（f2）</td><td><span class="status-pill success">Excel</span></td><td class="meta-text">—</td><td style="text-align:right"><button class="action-btn btn-secondary" style="width:auto;padding:7px 14px" onclick="exportLeaveExcel()">匯出</button></td></tr>
-        <tr id="report-row-roster" style="display:none"><td>員工名冊（f1）</td><td><span class="status-pill success">Excel</span></td><td class="meta-text">—</td><td style="text-align:right"><button class="action-btn btn-secondary" style="width:auto;padding:7px 14px" onclick="exportRosterExcel()">匯出</button></td></tr>
+        <tr><td>請假明細（Google 試算表，內部查看用）</td><td><span class="status-pill success">Excel</span></td><td class="meta-text">—</td><td style="text-align:right"><button class="action-btn btn-secondary" style="width:auto;padding:7px 14px" onclick="exportLeaveExcel()">匯出</button></td></tr>
+        <tr id="report-row-roster" style="display:none"><td>員工名冊（Google 試算表，內部查看用）</td><td><span class="status-pill success">Excel</span></td><td class="meta-text">—</td><td style="text-align:right"><button class="action-btn btn-secondary" style="width:auto;padding:7px 14px" onclick="exportRosterExcel()">匯出</button></td></tr>
       </tbody>
     </table></div>
     <!-- Finance section只在hasFinanceAccess時出現，跟人事/出勤報表分開一個table -->
@@ -1377,8 +1438,8 @@ body{font-size:15px}
     <!-- Mobile：維持原本的stacked action cards -->
     <div class="card" id="reports-mobile-actions"><div class="card-inner" style="display:flex;flex-direction:column;gap:12px">
       <button class="btn-secondary" onclick="startPdfReview()"><span id="icon-report-pdf"></span> 產生出勤考核 PDF</button>
-      <button class="btn-secondary" onclick="exportLeaveExcel()"><span id="icon-report-leave"></span> 匯出請假紀錄 Excel（f2）</button>
-      <button class="btn-secondary" id="btn-export-roster" onclick="exportRosterExcel()" style="display:none"><span id="icon-report-roster"></span> 匯出員工名冊（f1 用）</button>
+      <button class="btn-secondary" onclick="exportLeaveExcel()"><span id="icon-report-leave"></span> 請假明細（Google 試算表，內部查看用）</button>
+      <button class="btn-secondary" id="btn-export-roster" onclick="exportRosterExcel()" style="display:none"><span id="icon-report-roster"></span> 員工名冊（Google 試算表，內部查看用）</button>
       <button class="btn-secondary" id="btn-export-payroll" onclick="exportPayrollPdf()" style="display:none"><span id="icon-report-payroll"></span> 產生薪資明細表 PDF</button>
     </div></div>
     <div class="card" id="pdf-review-panel" style="display:none">
@@ -1507,6 +1568,7 @@ async function refreshShiftDefs(){
       session.shiftCode=profileResult.shiftCode;
       saveSession(session);
     }
+    if(document.getElementById('screen-punch')?.classList.contains('active')) loadRosterHome();
   }catch(e){}
 }
 function mySh(){
@@ -2650,36 +2712,103 @@ async function submitPatch(){
 }
 
 // ── 我的排班（唯讀，排班制ROSTER員工才會顯示，看自己的不用額外權限）──────
-let myRosterWeekStart=null;
+// 排班制員工（工讀／兼職）：以「當下」後端回傳的排班模式為準，取不到才退回登入時記的值
+function isRosterUser(){
+  if(!session) return false;
+  if(freshPunchProfile && freshPunchProfile.scheduleModel) return freshPunchProfile.scheduleModel==='ROSTER';
+  return session.scheduleModel==='ROSTER';
+}
+let myRosterMonth=null;            // 'YYYY/MM'
+let myRosterChangedDates=new Set(); // 最近通知裡提到有異動的日期，月曆上標一個小紅點
 async function loadMyRosterCard(){
   const section=document.getElementById('my-roster-section');
   if(!section) return;
-  if(!(session && session.scheduleModel==='ROSTER')){ section.style.display='none'; return; }
+  if(!isRosterUser()){ section.style.display='none'; return; }
   section.style.display='block';
-  if(!myRosterWeekStart) myRosterWeekStart=fmtYmd(mondayOf(new Date()));
+  if(!myRosterMonth) myRosterMonth=todayKey().slice(0,7);
   await renderMyRosterCard();
+}
+function shiftMyRosterMonth(n){
+  const [y,m]=myRosterMonth.split('/').map(Number);
+  const d=new Date(y,m-1+n,1);
+  myRosterMonth=`${d.getFullYear()}/${f2(d.getMonth()+1)}`;
+  renderMyRosterCard();
 }
 async function renderMyRosterCard(){
   const el=document.getElementById('my-roster-card');
   if(!el) return;
   el.innerHTML='<div class="empty-state">載入中…</div>';
   try{
-    const weekEndExclusive=addDaysYmd(myRosterWeekStart,7);
-    const result=await api('get_work_schedules',{targetEid:session.eid,startDate:myRosterWeekStart,endDate:weekEndExclusive});
-    const weekEndIncl=addDaysYmd(myRosterWeekStart,6);
-    const rows=(result.schedules||[]).map(s=>`<tr>
-      <td>${s.workDate}</td><td>${s.scheduledStartAt}–${s.scheduledEndAt}</td><td>${s.scheduledBreakMinutes}分</td><td>${s.note||'—'}</td>
-    </tr>`).join('');
-    el.innerHTML=`
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <button class="icon-btn" aria-label="上一週" style="width:auto;padding:6px 12px" onclick="myRosterWeekStart=addDaysYmd(myRosterWeekStart,-7);renderMyRosterCard()">‹ 上一週</button>
-        <div class="meta-text">${myRosterWeekStart} – ${weekEndIncl}</div>
-        <button class="icon-btn" aria-label="下一週" style="width:auto;padding:6px 12px" onclick="myRosterWeekStart=addDaysYmd(myRosterWeekStart,7);renderMyRosterCard()">下一週 ›</button>
+    const [y,m]=myRosterMonth.split('/').map(Number);
+    const startYmd=`${myRosterMonth}/01`;
+    const endEx=fmtYmd(new Date(y,m,1));
+    const result=await api('get_work_schedules',{targetEid:session.eid,startDate:startYmd,endDate:endEx});
+    const map={}; (result.schedules||[]).forEach(x=>{ map[x.workDate]=x; });
+    const lead=(new Date(y,m-1,1).getDay()+6)%7;
+    const days=new Date(y,m,0).getDate();
+    const today=todayKey();
+    let cells=['一','二','三','四','五','六','日'].map(w=>`<div class="mr-wd">${w}</div>`).join('');
+    for(let i=0;i<lead;i++) cells+='<div class="mr-cell blank"></div>';
+    let totalMins=0, workDays=0;
+    for(let d=1; d<=days; d++){
+      const ymd=`${myRosterMonth}/${f2(d)}`;
+      const x=map[ymd];
+      if(x){ workDays++; totalMins+=Math.max(0, shMin(x.scheduledEndAt)-shMin(x.scheduledStartAt)-(Number(x.scheduledBreakMinutes)||0)); }
+      cells+=`<div class="mr-cell${x?' on':''}${ymd===today?' today':''}" title="${x?`${ymd} ${x.scheduledStartAt}–${x.scheduledEndAt}，休息${x.scheduledBreakMinutes}分${x.note?'，'+dupEsc(x.note):''}`:ymd+' 未排班'}">
+        <div class="mr-d">${d}</div>${x?`<div class="mr-t">${x.scheduledStartAt}<br>${x.scheduledEndAt}</div>`:''}${myRosterChangedDates.has(ymd)?'<span class="mr-new" aria-label="有更新"></span>':''}</div>`;
+    }
+    const hrs=Math.round(totalMins/6)/10;
+    el.innerHTML=`<div class="card-inner">
+      <div class="mr-head">
+        <button class="icon-btn" aria-label="上個月" style="width:auto;padding:6px 12px" onclick="shiftMyRosterMonth(-1)">‹ 上個月</button>
+        <div style="font-weight:700">${y} 年 ${m} 月</div>
+        <button class="icon-btn" aria-label="下個月" style="width:auto;padding:6px 12px" onclick="shiftMyRosterMonth(1)">下個月 ›</button>
       </div>
-      <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>日期</th><th>排班</th><th>休息</th><th>備註</th></tr></thead>
-        <tbody>${rows||'<tr><td colspan="4" style="text-align:center;color:var(--text-soft)">本週尚未排班</td></tr>'}</tbody>
-      </table></div>`;
-  }catch(e){ el.innerHTML=`<div class="empty-state">載入失敗：${e.message}</div>`; }
+      <div class="mr-grid">${cells}</div>
+      <div class="mr-sum">${workDays?`本月共排 <b>${workDays}</b> 天，約 <b>${hrs}</b> 小時（已扣休息時間）`:'這個月還沒有排班'}${myRosterChangedDates.size?'　<span style="color:var(--rose)">● 紅點＝最近有異動的日期</span>':''}</div>
+    </div>`;
+  }catch(e){ el.innerHTML=`<div class="empty-state">載入失敗：${dupEsc(e.message)}</div>`; }
+}
+function openMyRoster(){
+  switchTab('records', document.querySelectorAll('.nav-btn')[1]||null);
+  setTimeout(()=>{ const sec=document.getElementById('my-roster-section'); if(sec && sec.style.display!=='none') sec.scrollIntoView({behavior:'smooth',block:'start'}); }, 300);
+}
+// 首頁卡片：下次上班時間＋還沒讀的排班異動通知（管理員新增／修改／刪除排班時後端會寫一筆）
+let rosterHomeLoadedAt=0, rosterHomeNotices=[];
+async function loadRosterHome(force){
+  const card=document.getElementById('roster-home-card');
+  if(!card) return;
+  if(!isRosterUser()){ card.style.display='none'; return; }
+  if(!force && Date.now()-rosterHomeLoadedAt<60000) return;
+  rosterHomeLoadedAt=Date.now();
+  const today=todayKey();
+  try{
+    const [nr, sr]=await Promise.all([
+      api('get_my_schedule_notices').catch(()=>({notices:[]})),
+      api('get_work_schedules',{targetEid:session.eid,startDate:today,endDate:addDaysYmd(today,62)}).catch(()=>({schedules:[]})),
+    ]);
+    rosterHomeNotices=nr.notices||[];
+    rosterHomeNotices.forEach(n=>(n.dates||[]).forEach(d=>myRosterChangedDates.add(d)));
+    const nowHm=new Date().toTimeString().slice(0,5);
+    const next=(sr.schedules||[]).find(x=>x.workDate>today || (x.workDate===today && x.scheduledEndAt>nowHm));
+    const wd=ymd=>'日一二三四五六'[new Date(ymd.replace(/\//g,'-')+'T00:00:00').getDay()];
+    const nextHtml=next
+      ? `<div class="rh-next">${next.workDate===today?'今天上班':'下次上班'}：<b>${Number(next.workDate.slice(5,7))}/${Number(next.workDate.slice(8,10))}（${wd(next.workDate)}）${next.scheduledStartAt}–${next.scheduledEndAt}</b></div>`
+      : '<div class="rh-next">接下來兩個月還沒有排班</div>';
+    const noticeHtml=rosterHomeNotices.map(n=>`<div class="rh-notice">${dupEsc(n.summary)}</div>`).join('');
+    document.getElementById('roster-home-body').innerHTML=nextHtml+noticeHtml+`<div class="rh-btns">
+      <button class="btn-primary" onclick="ackRosterNotices();openMyRoster()">查看我的班表</button>
+      ${rosterHomeNotices.length?'<button class="btn-secondary" onclick="ackRosterNotices()">知道了</button>':''}</div>`;
+    card.style.display='block';
+  }catch(e){ card.style.display='none'; }
+}
+async function ackRosterNotices(){
+  const ids=rosterHomeNotices.map(n=>n.id);
+  if(!ids.length) return;
+  rosterHomeNotices=[];
+  document.querySelectorAll('#roster-home-body .rh-notice').forEach(x=>x.remove());
+  const later=document.querySelector('#roster-home-body .btn-secondary'); if(later) later.remove();
+  try{ await api('ack_schedule_notices',{ids}); }catch(e){}
 }
 
 // ── 打卡紀錄 ─────────────────────────────────────────────────
@@ -2817,7 +2946,7 @@ function onLeaveTypeChange(){
   const ruleBox=document.getElementById('leave-rule-box');
   const rules=LEAVE_RULES[type]||[];
   ruleBox.innerHTML=rules.map(r=>`<div style="display:flex;gap:6px;align-items:flex-start"><span style="flex-shrink:0">·</span><span>${r}</span></div>`).join('');
-  ruleBox.className='leave-rule-box visible';
+  ruleBox.className=rules.length?'leave-rule-box visible':'leave-rule-box';
   document.getElementById('proof-row').style.display=type==='病假'?'block':'none';
   document.getElementById('halfday-row').style.display=type==='特休'?'block':'none';
   document.getElementById('time-range-row').style.display=type!=='特休'?'block':'none';
@@ -2907,6 +3036,18 @@ function compressImage(file,maxDim,quality,targetBytes){
 }
 
 // 把管理員解鎖但員工還沒用掉的特殊假別動態加進請假下拉選單
+// 依到職日算出「今年度」特休時數（年資表跟後端computeAnnualLeaveHours一致）；沒有到職日一律當0
+function myAnnualLeaveHours(){
+  if(!session||!session.hire) return 0;
+  const hire=new Date(String(session.hire).replace(/\//g,'-'));
+  if(isNaN(hire.getTime())) return 0;
+  const today=new Date();
+  const months=(today.getFullYear()-hire.getFullYear())*12+(today.getMonth()-hire.getMonth())-(today.getDate()<hire.getDate()?1:0);
+  let d=0;
+  if(months<6)d=0;else if(months<12)d=3;else if(months<24)d=7;else if(months<36)d=10;
+  else if(months<60)d=14;else if(months<120)d=15;else d=Math.min(30,15+Math.floor(months/12)-10);
+  return d*8;
+}
 async function loadMyLeaveGrants(){
   const sel=document.getElementById('leave-type');
   Array.from(sel.querySelectorAll('option[data-granted]')).forEach(o=>o.remove());
@@ -2931,23 +3072,33 @@ async function loadLeave(){
   // 假別餘額
   const badgesEl=document.getElementById('leave-badges');
   if(session){
-    const hire=new Date((session.hire||'').replace(/\//g,'-'));
-    const today=new Date();
-    const months=(today.getFullYear()-hire.getFullYear())*12+(today.getMonth()-hire.getMonth())-(today.getDate()<hire.getDate()?1:0);
-    let d=0;
-    if(months<6)d=0;else if(months<12)d=3;else if(months<24)d=7;else if(months<36)d=10;
-    else if(months<60)d=14;else if(months<120)d=15;else d=Math.min(30,15+Math.floor(months/12)-10);
+    const annualHrs=myAnnualLeaveHours();
+    const noHire=!session.hire;
+    // 特休顯示「今年度依年資可休」的總時數（還沒扣掉已休的），病假／事假／生理假是法定年度上限，
+    // 都不是「剩餘」——舊版寫「剩餘」會讓人誤會，這裡改成如實的字眼。
     const badges=[
-      {name:'特休',hrs:d*8,bg:'var(--blue-lo)',color:'#164067',sub:'依年資計算'},
-      {name:'病假',hrs:240,bg:'var(--neutral-lo)',color:'#3c3936',sub:'年度上限 240 小時'},
-      {name:'事假',hrs:112,bg:'var(--neutral-lo)',color:'#3c3936',sub:'年度上限 112 小時'},
-      {name:'生理假',hrs:96,bg:'var(--rose-lo)',color:'var(--rose)',sub:'年度上限 96 小時'},
+      {name:'特休',label:'今年度',hrs:annualHrs,bg:'var(--blue-lo)',color:'#164067',sub:noHire?'到職日尚未設定，請聯絡管理員':(annualHrs>0?'依年資計算（未扣除已休時數）':'到職滿 6 個月後才有特休')},
+      {name:'病假',label:'上限',hrs:240,bg:'var(--neutral-lo)',color:'#3c3936',sub:'年度上限 240 小時'},
+      {name:'事假',label:'上限',hrs:112,bg:'var(--neutral-lo)',color:'#3c3936',sub:'年度上限 112 小時'},
+      {name:'生理假',label:'上限',hrs:96,bg:'var(--rose-lo)',color:'var(--rose)',sub:'年度上限 96 小時'},
     ];
     badgesEl.innerHTML=badges.map(b=>`
       <div class="leave-badge-item" style="background:${b.bg}">
         <div class="lb-left"><div class="lb-name" style="color:${b.color}">${b.name}</div><div class="lb-rule" style="color:${b.color}">${b.sub}</div></div>
-        <div class="lb-right" style="color:${b.color}">剩餘 <strong>${b.hrs}</strong> 小時</div>
+        <div class="lb-right" style="color:${b.color}">${b.label} <strong>${b.hrs}</strong> 小時</div>
       </div>`).join('');
+    const annualOpt=document.querySelector('#leave-type option[value="特休"]');
+    if(annualOpt){ annualOpt.disabled=annualHrs<=0; annualOpt.textContent=annualHrs<=0?'特休（目前沒有可休時數）':'特休'; }
+    // 有特休的人：向後台要「今年度剩餘」（可休 − 已核准 − 審核中），蓋掉上面先顯示的總時數
+    if(annualHrs>0) api('get_annual_leave_balance').then(r=>{
+      const b=r.balance; if(!b) return;
+      const first=badgesEl.querySelector('.leave-badge-item');
+      if(first){
+        first.querySelector('.lb-rule').textContent=`今年度 ${b.periodStart.slice(5)}～${b.periodEnd.slice(5)} 共 ${b.entitledHours} 小時，已用 ${b.usedHours}${b.pendingHours?`、審核中 ${b.pendingHours}`:''}`;
+        first.querySelector('.lb-right').innerHTML=`剩餘 <strong>${b.remainingHours}</strong> 小時`;
+      }
+      if(annualOpt && b.remainingHours<=0){ annualOpt.disabled=true; annualOpt.textContent='特休（今年度已用完）'; }
+    }).catch(()=>{});
     api('get_comp_balance').then(r=>{
       const bal=r.balance||{earned:0,used:0,remaining:0};
       badgesEl.insertAdjacentHTML('beforeend', `
@@ -2957,6 +3108,8 @@ async function loadLeave(){
         </div>`);
     }).catch(()=>{});
   }
+  // 每次進請假頁都從「請選擇假別」開始，避免沒注意就用預設的假別送出
+  document.getElementById('leave-type').value='';
   // 設定預設日期
   const t=new Date().toISOString().split('T')[0];
   document.getElementById('leave-start').value=t;
@@ -3067,6 +3220,8 @@ async function submitLeave(){
   const end=document.getElementById('leave-end').value;
   const note=document.getElementById('leave-note').value;
   const msg=document.getElementById('leave-msg');
+  if(!type){msg.textContent='請先選擇假別';msg.className='form-msg err';return;}
+  if(type==='特休' && myAnnualLeaveHours()<=0){msg.textContent='您到職還沒滿 6 個月，目前沒有特休可以請。如有特殊約定，請聯絡管理員協助登記';msg.className='form-msg err';return;}
   if(!start||!end){msg.textContent='請填寫請假日期';msg.className='form-msg err';return;}
   if(start>end){msg.textContent='結束日期不能早於開始日期';msg.className='form-msg err';return;}
   if(type!=='特休'&&!note.trim()){msg.textContent='⚠ 此假別說明為必填';msg.className='form-msg err';return;}
@@ -3374,6 +3529,7 @@ const DESKTOP_SIDEBAR_GROUPS=[
   {key:'work',title:'工作',always:true,items:[
     {label:'打卡',icon:'checkCircle',kind:'tab',target:'punch'},
     {label:'我的總覽',icon:'list',kind:'tab',target:'records'},
+    {label:'我的班表',icon:'calendar',kind:'fn',target:'openMyRoster',gate:'roster'},
     {label:'請假',icon:'calendar',kind:'tab',target:'leave'},
     {label:'加班',icon:'clock',kind:'tab',target:'overtime'},
     {label:'個人',icon:'user',kind:'tab',target:'profile'},
@@ -3383,18 +3539,28 @@ const DESKTOP_SIDEBAR_GROUPS=[
     {label:'團隊出勤',icon:'clock',kind:'admin',target:'companyoverview'},
     {label:'出勤月曆',icon:'calendar',kind:'admin',target:'attcalendar'},
   ]},
-  {key:'hr',title:'人事',capability:'hasHrAccess',items:[
+  // 人事模組依「工作性質」分組：同一類的功能放在一起（2026-12 Shirley 回饋：排班月表／批次排班、
+  // 審核中心／假別授權原本散在一長串裡）。手機版 .mode-tabs-grid 的按鈕順序跟這裡一致。
+  {key:'hr-people',title:'員工',capability:'hasHrAccess',items:[
     {label:'人事總覽',icon:'barChart',kind:'admin',target:'hroverview'},
     {label:'員工總覽',icon:'users',kind:'admin',target:'directory'},
-    {label:'任用與排班',icon:'user',kind:'admin',target:'manage'},
-    {label:'出勤管理',icon:'clock',kind:'admin',target:'companyoverview'},
+    {label:'員工資料與任用',icon:'user',kind:'admin',target:'manage'},
+  ]},
+  {key:'hr-review',title:'審核與假別',capability:'hasHrAccess',items:[
     {label:'審核中心',icon:'checkCircle',kind:'admin',target:'review'},
+    {label:'假別授權',icon:'gift',kind:'admin',target:'leavegrant'},
+  ]},
+  {key:'hr-attendance',title:'出勤',capability:'hasHrAccess',items:[
+    {label:'出勤管理',icon:'clock',kind:'admin',target:'companyoverview'},
     {label:'出勤月曆',icon:'calendar',kind:'admin',target:'attcalendar'},
+    {label:'遲到與PIP',icon:'alertCircle',kind:'admin',target:'latemanage',gate:'latemanage'},
+  ]},
+  {key:'hr-roster',title:'排班',capability:'hasHrAccess',items:[
     {label:'排班月表',icon:'calendar',kind:'admin',target:'rostermonth'},
     {label:'批次排班',icon:'calendar',kind:'admin',target:'rosterbatch'},
-    {label:'假別授權',icon:'gift',kind:'admin',target:'leavegrant'},
-    {label:'遲到與PIP',icon:'alertCircle',kind:'admin',target:'latemanage',gate:'latemanage'},
-    {label:'人事報表',icon:'folder',kind:'admin',target:'reports'},
+  ]},
+  {key:'hr-reports',title:'報表',capability:'hasHrAccess',items:[
+    {label:'人事與顧問報表',icon:'folder',kind:'admin',target:'reports'},
   ]},
   {key:'finance',title:'財務',capability:'isFinance',items:[
     {label:'薪資',icon:'wallet',kind:'tab',target:'finance'},
@@ -3424,12 +3590,12 @@ function renderDesktopSidebar(){
   const dsBrand='<div class="ds-brand"><span class="art art-wordmark" role="img" aria-label="她勢行銷"></span></div>';
   const dsFoot=session?`<div class="ds-foot"><div class="ds-who"><b>${dupEsc(session.name||'')}</b><span>${dupEsc([session.dept,session.title].filter(Boolean).join(' · '))}</span></div><button class="ds-logout" onclick="doLogout()">${icon('logOut',{size:16})}登出</button></div>`:'';
   root.innerHTML=dsBrand+DESKTOP_SIDEBAR_GROUPS.filter(g=>g.always || (g.capability==='isHighestAdmin'?ctx.isHighestAdmin:ctx[g.capability])).map(g=>{
-    const items=g.items.filter(it=>it.gate!=='latemanage' || document.getElementById('tab-latemanage')?.style.display!=='none');
+    const items=g.items.filter(it=>(it.gate!=='latemanage' || document.getElementById('tab-latemanage')?.style.display!=='none') && (it.gate!=='roster' || isRosterUser()));
     if(!items.length) return '';
     const expanded=desktopSidebarExpanded[g.key]!==false;
     const itemsHtml=items.map(it=>{
-      const isActive=it.kind==='tab' ? activeScreenId==='screen-'+it.target : (activeScreenId==='screen-admin' && currentAdminSub===it.target);
-      const onclick=it.kind==='tab' ? `switchTab('${it.target}',null)` : `goToAdminSubDesktop('${it.target}')`;
+      const isActive=it.kind==='fn' ? false : it.kind==='tab' ? activeScreenId==='screen-'+it.target : (activeScreenId==='screen-admin' && currentAdminSub===it.target);
+      const onclick=it.kind==='fn' ? `${it.target}()` : it.kind==='tab' ? `switchTab('${it.target}',null)` : `goToAdminSubDesktop('${it.target}')`;
       return `<button class="ds-item ${isActive?'active':''}" onclick="${onclick}">${icon(it.icon,{size:16})}<span>${it.label}</span></button>`;
     }).join('');
     return `<div class="ds-group${g.always?' always':''}">
@@ -3453,6 +3619,8 @@ function initReportsView(){
   document.getElementById('reports-mobile-actions').style.display=desktop?'none':'block';
   document.getElementById('report-row-roster').style.display=(desktop && document.getElementById('btn-export-roster').style.display!=='none')?'table-row':'none';
   document.getElementById('reports-desktop-finance-table').style.display=(desktop && document.getElementById('btn-export-payroll').style.display!=='none')?'block':'none';
+  // F1 含薪資：跟原本「員工名冊」同一個權限（最高管理者）
+  document.getElementById('btn-cx-f1').style.display=document.getElementById('btn-export-roster').style.display!=='none'?'inline-block':'none';
 }
 
 // ══ 審核中心 Review Center（UI-1 Work Queue）══════════════════════════════
@@ -5245,6 +5413,7 @@ async function submitEmpAddLeave(){
   const end=document.getElementById('eal-end').value;
   const unit=document.getElementById('eal-unit').value;
   const note=document.getElementById('eal-note').value;
+  if(!type){msg.textContent='請先選擇假別';msg.className='form-msg err';return;}
   if(!start||!end){msg.textContent='請填寫日期';msg.className='form-msg err';return;}
   try{
     await api('admin_add_leave',{eid,type,start,end,unit,note});
@@ -6134,6 +6303,554 @@ async function confirmGeneratePdf(){
   }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
 }
 
+// ── 勞資顧問 F1/F2/F3：在瀏覽器裡直接改顧問給的原始 .xlsm ───────────────────────────
+// 作法：只改「當月那一張工作表」裡的輸入格（姓名、ID、日期、班別代號、薪資數字），
+// 公式、巨集、格式、其他月份的工作表全部原封不動（壓縮內容逐位元組照抄），
+// 並設定「開檔時重新計算公式」，顧問打開就是正確的計算結果。
+const CX = (() => {
+  // ── CRC32 ──
+  const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  async function streamBytes(bytes, ts) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(ts)).arrayBuffer()); }
+  const inflate = b => streamBytes(b, new DecompressionStream('deflate-raw'));
+  const deflate = b => streamBytes(b, new CompressionStream('deflate-raw'));
+  const te = new TextEncoder(), td = new TextDecoder('utf-8');
+
+  // ── ZIP 讀寫（保留原本每個檔案的壓縮內容，只重寫有改動的檔案）──
+  function readZip(buf) {
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('檔案格式不正確（不是有效的 Excel 檔）');
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const entries = [];
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('檔案目錄損毀');
+      const e = {
+        versionMadeBy: dv.getUint16(p + 4, true), versionNeeded: dv.getUint16(p + 6, true), flags: dv.getUint16(p + 8, true),
+        method: dv.getUint16(p + 10, true), time: dv.getUint16(p + 12, true), date: dv.getUint16(p + 14, true),
+        crc: dv.getUint32(p + 16, true), compSize: dv.getUint32(p + 20, true), size: dv.getUint32(p + 24, true),
+        internalAttr: dv.getUint16(p + 36, true), externalAttr: dv.getUint32(p + 38, true), offset: dv.getUint32(p + 42, true),
+      };
+      const nLen = dv.getUint16(p + 28, true), xLen = dv.getUint16(p + 30, true), cLen = dv.getUint16(p + 32, true);
+      e.nameBytes = buf.slice(p + 46, p + 46 + nLen);
+      e.name = td.decode(e.nameBytes);
+      p += 46 + nLen + xLen + cLen;
+      const lp = e.offset;
+      const dataStart = lp + 30 + dv.getUint16(lp + 26, true) + dv.getUint16(lp + 28, true);
+      e.raw = buf.slice(dataStart, dataStart + e.compSize);
+      entries.push(e);
+    }
+    return entries;
+  }
+  async function entryText(e) {
+    const bytes = e.method === 0 ? e.raw : await inflate(e.raw);
+    return td.decode(bytes);
+  }
+  async function setEntryText(e, text) {
+    const bytes = te.encode(text);
+    e.crc = crc32(bytes); e.size = bytes.length;
+    e.raw = await deflate(bytes); e.compSize = e.raw.length; e.method = 8;
+    e.flags &= ~0x0008; // 不用 data descriptor，大小直接寫在檔頭
+  }
+  function writeZip(entries) {
+    const parts = []; const central = []; let offset = 0;
+    entries.forEach(e => {
+      const flags = e.flags & ~0x0008;
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, e.versionNeeded, true); lh.setUint16(6, flags, true);
+      lh.setUint16(8, e.method, true); lh.setUint16(10, e.time, true); lh.setUint16(12, e.date, true);
+      lh.setUint32(14, e.crc, true); lh.setUint32(18, e.compSize, true); lh.setUint32(22, e.size, true);
+      lh.setUint16(26, e.nameBytes.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), e.nameBytes, e.raw);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, e.versionMadeBy, true); ch.setUint16(6, e.versionNeeded, true);
+      ch.setUint16(8, flags, true); ch.setUint16(10, e.method, true); ch.setUint16(12, e.time, true); ch.setUint16(14, e.date, true);
+      ch.setUint32(16, e.crc, true); ch.setUint32(20, e.compSize, true); ch.setUint32(24, e.size, true);
+      ch.setUint16(28, e.nameBytes.length, true); ch.setUint16(30, 0, true); ch.setUint16(32, 0, true);
+      ch.setUint16(34, 0, true); ch.setUint16(36, e.internalAttr, true); ch.setUint32(38, e.externalAttr, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), e.nameBytes);
+      offset += 30 + e.nameBytes.length + e.raw.length;
+    });
+    const cdSize = central.reduce((s, b) => s + b.length, 0);
+    const eocd = new DataView(new ArrayBuffer(22));
+    eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(8, entries.length, true); eocd.setUint16(10, entries.length, true);
+    eocd.setUint32(12, cdSize, true); eocd.setUint32(16, offset, true);
+    const all = parts.concat(central, [new Uint8Array(eocd.buffer)]);
+    const out = new Uint8Array(all.reduce((s, b) => s + b.length, 0));
+    let o = 0; all.forEach(b => { out.set(b, o); o += b.length; });
+    return out;
+  }
+
+  // ── 儲存格位址 ──
+  function colToNum(col) { let n = 0; for (const ch of col) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
+  function numToCol(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+  const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const xmlUnesc = s => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+
+  // ── 工作表：把 sheetData 拆成「列 → 儲存格」，改完再組回去（其餘 XML 一個字都不動）──
+  function parseSheet(xml) {
+    const m = xml.match(/<sheetData\s*\/>|<sheetData>([\s\S]*?)<\/sheetData>/);
+    if (!m) throw new Error('工作表格式不正確');
+    const rows = new Map();
+    const body = m[1] || '';
+    const rowRe = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
+    let rm;
+    while ((rm = rowRe.exec(body))) {
+      const attrs = rm[1];
+      const r = Number((attrs.match(/\br="(\d+)"/) || [])[1]);
+      const cells = new Map();
+      const cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+      let cm;
+      while ((cm = cellRe.exec(rm[2] || ''))) {
+        const ref = (cm[1].match(/\br="([A-Z]+)\d+"/) || [])[1];
+        cells.set(colToNum(ref), { attrs: cm[1], inner: cm[2] || '', xml: cm[0] });
+      }
+      rows.set(r, { attrs, cells });
+    }
+    return { xml, start: m.index, end: m.index + m[0].length, rows };
+  }
+  function serializeSheet(sh) {
+    const rowNums = [...sh.rows.keys()].sort((a, b) => a - b);
+    const body = rowNums.map(r => {
+      const row = sh.rows.get(r);
+      const cols = [...row.cells.keys()].sort((a, b) => a - b);
+      if (!cols.length) return `<row${row.attrs}/>`;
+      return `<row${row.attrs}>` + cols.map(c => row.cells.get(c).xml).join('') + '</row>';
+    }).join('');
+    return sh.xml.slice(0, sh.start) + `<sheetData>${body}</sheetData>` + sh.xml.slice(sh.end);
+  }
+  function styleOf(cell) { return cell ? ((cell.attrs.match(/\bs="(\d+)"/) || [])[1] || null) : null; }
+  function isFormula(cell) { return !!cell && /<f\b/.test(cell.inner); }
+  function getRow(sh, r) {
+    if (!sh.rows.has(r)) sh.rows.set(r, { attrs: ` r="${r}"`, cells: new Map() });
+    return sh.rows.get(r);
+  }
+  function putCell(sh, r, col, kind, value, style) {
+    const c = typeof col === 'number' ? col : colToNum(col);
+    const row = getRow(sh, r);
+    const old = row.cells.get(c);
+    if (isFormula(old)) throw new Error(`${numToCol(c)}${r} 是公式格，不能覆寫`);
+    const s = style != null ? style : styleOf(old);
+    const ref = numToCol(c) + r;
+    const sa = s != null ? ` s="${s}"` : '';
+    let xml;
+    if (kind === 'clear' || value === '' || value == null) xml = `<c r="${ref}"${sa}/>`;
+    else if (kind === 'num') xml = `<c r="${ref}"${sa}><v>${Number(value)}</v></c>`;
+    else xml = `<c r="${ref}"${sa} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(value)}</t></is></c>`;
+    row.cells.set(c, { attrs: ` r="${ref}"${sa}`, inner: '', xml });
+  }
+  // 公式格拿掉舊的計算結果（避免看到上個月的數字），開檔時 Excel 會依 fullCalcOnLoad 全部重算
+  function dropFormulaCache(sh) {
+    sh.rows.forEach(row => row.cells.forEach((cell, c) => {
+      if (!isFormula(cell)) return;
+      const inner = cell.inner.replace(/<v>[\s\S]*?<\/v>|<v\/>/g, '');
+      const attrs = cell.attrs.replace(/\st="(str|n|b|e)"/, '');
+      cell.attrs = attrs; cell.inner = inner;
+      cell.xml = `<c${attrs}>${inner}</c>`;
+    }));
+  }
+  function cellValue(cell, sst) {
+    if (!cell || isFormula(cell)) return null;
+    const t = (cell.attrs.match(/\bt="(\w+)"/) || [])[1];
+    const v = (cell.inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+    if (t === 's') return v == null ? null : sst[Number(v)];
+    if (t === 'inlineStr') return xmlUnesc((cell.inner.match(/<t[^>]*>([\s\S]*?)<\/t>/) || [])[1] || '');
+    if (t === 'str') return v == null ? null : xmlUnesc(v);
+    return v == null ? null : Number(v);
+  }
+  function parseSst(xml) {
+    if (!xml) return [];
+    return (xml.match(/<si>[\s\S]*?<\/si>|<si\/>/g) || []).map(si => xmlUnesc((si.match(/<t[^>]*>([\s\S]*?)<\/t>/g) || []).map(t => t.replace(/<t[^>]*>|<\/t>/g, '')).join('')));
+  }
+
+  // ── 活頁簿：找工作表、改名、開檔重算 ──
+  function listSheets(wbXml, relsXml) {
+    const rels = {};
+    (relsXml.match(/<Relationship\b[^>]*>/g) || []).forEach(r => {
+      const id = (r.match(/\bId="([^"]+)"/) || [])[1], target = (r.match(/\bTarget="([^"]+)"/) || [])[1];
+      rels[id] = target.startsWith('/') ? target.slice(1) : 'xl/' + target;
+    });
+    return (wbXml.match(/<sheet\b[^>]*\/>/g) || []).map(tag => ({
+      tag, name: xmlUnesc((tag.match(/\bname="([^"]*)"/) || [])[1] || ''),
+      path: rels[(tag.match(/\br:id="([^"]+)"/) || [])[1]],
+    }));
+  }
+  function renameSheet(ctx, sheet, newName) {
+    if (sheet.name === newName) return;
+    if (ctx.sheets.some(s => s !== sheet && s.name === newName)) throw new Error(`範本裡已經有一張叫「${newName}」的工作表`);
+    const newTag = sheet.tag.replace(/\bname="[^"]*"/, `name="${xmlEsc(newName)}"`);
+    ctx.wb = ctx.wb.replace(sheet.tag, newTag);
+    if (ctx.app) ctx.app = ctx.app.replace(`<vt:lpstr>${xmlEsc(sheet.name)}</vt:lpstr>`, `<vt:lpstr>${xmlEsc(newName)}</vt:lpstr>`);
+    sheet.tag = newTag; sheet.name = newName;
+  }
+  function setFullCalc(wb) {
+    if (/<calcPr\b[^>]*fullCalcOnLoad=/.test(wb)) return wb.replace(/fullCalcOnLoad="[^"]*"/, 'fullCalcOnLoad="1"');
+    if (/<calcPr\b/.test(wb)) return wb.replace(/<calcPr\b/, '<calcPr fullCalcOnLoad="1"');
+    return wb.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>');
+  }
+  async function openWorkbook(bytes) {
+    const entries = readZip(bytes);
+    const byName = {}; entries.forEach(e => { byName[e.name] = e; });
+    const need = n => { if (!byName[n]) throw new Error('範本缺少 ' + n); return byName[n]; };
+    const ctx = { entries, byName };
+    ctx.wb = await entryText(need('xl/workbook.xml'));
+    ctx.sheets = listSheets(ctx.wb, await entryText(need('xl/_rels/workbook.xml.rels')));
+    ctx.app = byName['docProps/app.xml'] ? await entryText(byName['docProps/app.xml']) : null;
+    ctx.sst = byName['xl/sharedStrings.xml'] ? parseSst(await entryText(byName['xl/sharedStrings.xml'])) : [];
+    return ctx;
+  }
+  async function loadSheet(ctx, sheet) { return parseSheet(await entryText(ctx.byName[sheet.path])); }
+  async function finish(ctx, sheet, sh) {
+    dropFormulaCache(sh);
+    await setEntryText(ctx.byName[sheet.path], serializeSheet(sh));
+    await setEntryText(ctx.byName['xl/workbook.xml'], setFullCalc(ctx.wb));
+    if (ctx.app) await setEntryText(ctx.byName['docProps/app.xml'], ctx.app);
+    return writeZip(ctx.entries);
+  }
+
+  // ── 日期／時間換算 ──
+  function excelDate(ymd) { const [y, m, d] = String(ymd).split(/[\/-]/).map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000); }
+  function excelTime(hhmm) { const [h, m] = String(hhmm).split(':').map(Number); return (h * 60 + (m || 0)) / 1440; }
+  const hm = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0); };
+  // 顧問的「軟體時間格式」：9:30 寫成 9.3、13:05 寫成 13.05
+  function softTime(mins) { const h = Math.floor(mins / 60), m = mins % 60; return m ? Number(h + '.' + String(m).padStart(2, '0')) : h; }
+  function softToMins(v) { if (v == null || v === '') return null; const n = Number(v); const h = Math.floor(n + 1e-9); return h * 60 + Math.round((n - h) * 100); }
+  const ymCompact = month => month.replace('/', '');
+
+  // ── F2 請假紀錄 ──
+  async function fillF2(ctx, data) {
+    const sheet = ctx.sheets.find(s => s.name === '請假紀錄') || ctx.sheets[0];
+    const sh = await loadSheet(ctx, sheet);
+    const tpl = sh.rows.get(3) || { cells: new Map() };
+    const st = col => styleOf(tpl.cells.get(colToNum(col)));
+    const styles = { A: st('A'), B: st('B'), C: st('C'), D: st('D'), E: st('E'), F: st('F') };
+    let lastRow = 2; sh.rows.forEach((_, r) => { if (r > lastRow) lastRow = r; });
+    if (data.rows.length > lastRow - 2) throw new Error(`這個月有 ${data.rows.length} 筆請假，超過顧問表格的 ${lastRow - 2} 列`);
+    for (let r = 3; r <= lastRow; r++) ['A', 'B', 'C', 'D', 'E', 'F'].forEach(c => {
+      const cell = sh.rows.get(r) && sh.rows.get(r).cells.get(colToNum(c));
+      if (cell && !isFormula(cell) && cellValue(cell, ctx.sst) != null) putCell(sh, r, c, 'clear');
+    });
+    data.rows.forEach((x, i) => {
+      const r = 3 + i;
+      putCell(sh, r, 'A', 'str', x.name, styles.A);
+      putCell(sh, r, 'B', 'str', x.nid || '', styles.B);
+      putCell(sh, r, 'C', 'num', excelDate(x.date), styles.C);
+      putCell(sh, r, 'D', 'str', x.type, styles.D);
+      putCell(sh, r, 'E', 'num', excelTime(x.start), styles.E);
+      putCell(sh, r, 'F', 'num', excelTime(x.end), styles.F);
+    });
+    return { bytes: await finish(ctx, sheet, sh), sheetName: sheet.name };
+  }
+
+  // ── F1 薪資勞健保：只改當月工作表的輸入欄 ──
+  const F1_INPUT_KEEP = { Q2: true, U2: true }; // Q2 薪獎年月另外改成當月；U2 單位沿用範本
+  async function fillF1(ctx, data) {
+    const want = ymCompact(data.month);
+    const monthSheets = ctx.sheets.filter(s => /^\d{4}[0-9０-９]{2}$/.test(s.name));
+    const sheet = monthSheets.find(s => s.name === want) || monthSheets[monthSheets.length - 1];
+    if (!sheet) throw new Error('F1 範本裡找不到月份工作表');
+    renameSheet(ctx, sheet, want);
+    const sh = await loadSheet(ctx, sheet);
+    let lastRow = 1; sh.rows.forEach((_, r) => { if (r > lastRow) lastRow = r; });
+    if (data.people.length > lastRow - 1) throw new Error('人數超過顧問表格列數');
+    // 先清掉上個月所有「手填」的值（公式格不動），再填本月
+    for (let r = 2; r <= lastRow; r++) {
+      const row = sh.rows.get(r); if (!row) continue;
+      row.cells.forEach((cell, c) => {
+        const ref = numToCol(c) + r;
+        if (F1_INPUT_KEEP[ref] || isFormula(cell) || cellValue(cell, ctx.sst) == null) return;
+        putCell(sh, r, c, 'clear');
+      });
+    }
+    putCell(sh, 2, 'Q', 'num', Number(want)); // 薪獎年月＝這個月（例如 202612）
+    data.people.forEach((p, i) => {
+      const r = 2 + i;
+      if (p.sickHours) putCell(sh, r, 'BE', 'num', p.sickHours);         // 病假時數（顧問公式會算病假扣款）
+      if (p.personalHours) putCell(sh, r, 'BF', 'num', p.personalHours); // 事假時數（顧問公式會算事假扣款）
+      putCell(sh, r, 'T', 'num', i + 1);
+      putCell(sh, r, 'V', 'str', p.name);
+      putCell(sh, r, 'W', 'str', p.nid || '');
+      if (p.baseWage != null && p.baseWage !== '') putCell(sh, r, 'Y', 'num', p.baseWage);
+      if (p.salary != null && p.salary !== '') { putCell(sh, r, 'AA', 'num', p.salary); putCell(sh, r, 'AB', 'num', p.salary); }
+    });
+    return { bytes: await finish(ctx, sheet, sh), sheetName: sheet.name };
+  }
+
+  // ── F3 自排班別與班表 ──
+  const DAY_COL0 = colToNum('D'); // D=1日 … AH=31日
+  async function fillF3(ctx, data) {
+    const want = ymCompact(data.month) + '班表';
+    const monthSheets = ctx.sheets.filter(s => /^\d{6}班表$/.test(s.name));
+    const sheet = monthSheets.find(s => s.name === want) || monthSheets[monthSheets.length - 1];
+    if (!sheet) throw new Error('F3 範本裡找不到「YYYYMM班表」工作表');
+    renameSheet(ctx, sheet, want);
+    const sh = await loadSheet(ctx, sheet);
+    const val = (r, col) => cellValue(sh.rows.get(r) && sh.rows.get(r).cells.get(colToNum(col)), ctx.sst);
+    // 1) 讀範本的班別表（AJ 代號、AK 名稱、AL~AQ 上班/休息交替的時間）
+    // 只讀第 3 列開始、連續有代號的那一段（再往下第 100 多列是顧問放的格式範例，不是公司的班別）
+    const codes = []; const fixedCodes = []; let firstEmptyCodeRow = null;
+    for (let r = 3; r <= 200; r++) {
+      const code = val(r, 'AJ');
+      if (code == null || code === '') { firstEmptyCodeRow = r; break; }
+      const t = ['AL', 'AM', 'AN', 'AO', 'AP', 'AQ'].map(c => softToMins(val(r, c)));
+      const filled = t.filter(x => x != null);
+      if (filled.length < 2) continue;
+      let brk = 0;
+      if (t[1] != null && t[2] != null) brk += t[2] - t[1];
+      if (t[3] != null && t[4] != null) brk += t[4] - t[3];
+      codes.push({ code: String(code), row: r, start: filled[0], end: filled[filled.length - 1], brk });
+      // 舊班別填成「上班、（空白）、下班」→ 依顧問範例改成「上班、下班」，時間本身不變（2026-12-15 Shirley 同意修正）
+      if (t[1] == null && t[2] != null && t[3] == null && t[4] == null && t[5] == null) {
+        putCell(sh, r, 'AM', 'num', softTime(t[2]));
+        putCell(sh, r, 'AN', 'clear');
+        fixedCodes.push(String(code));
+      }
+    }
+    const keyOf = (s, e, b) => `${s}-${e}-${b}`;
+    const codeByKey = {}; codes.forEach(c => { const k = keyOf(c.start, c.end, c.brk); if (!codeByKey[k]) codeByKey[k] = c.code; });
+    const added = [];
+    const taken = new Set(codes.map(c => c.code));
+    function newCode(s, e, b) {
+      const prefix = e <= 13 * 60 ? 'F' : (s >= 12 * 60 ? 'P' : 'N');
+      const label = prefix === 'F' ? '上午班' : (prefix === 'P' ? '下午班' : '全天班');
+      let n = 2; while (taken.has(prefix + n)) n++;
+      const code = prefix + n; taken.add(code);
+      if (firstEmptyCodeRow == null) throw new Error('F3 班別表已經沒有空白列可以新增班別');
+      const r = firstEmptyCodeRow;
+      // 時間依顧問公式的格式填：上班→休息→上班→下班（沒有休息就只填上班、下班）
+      let times;
+      if (b > 0) { const bs = Math.min(s + 240, e - b); times = [s, bs, bs + b, e]; } else times = [s, e];
+      putCell(sh, r, 'AJ', 'str', code);
+      putCell(sh, r, 'AK', 'str', label + n);
+      ['AL', 'AM', 'AN', 'AO'].forEach((c, i) => { if (times[i] != null) putCell(sh, r, c, 'num', softTime(times[i])); });
+      added.push({ code, name: label + n, start: s, end: e, brk: b, breakAt: b > 0 ? times[1] : null });
+      firstEmptyCodeRow = r + 1 < 100 && !(val(r + 1, 'AJ')) ? r + 1 : null;
+      return code;
+    }
+    // 2) 表頭：C1 = 當月 1 日
+    putCell(sh, 1, 'C', 'num', excelDate(data.month + '/01'));
+    // 3) 清掉舊的人員列（B~AH 的值），樣式保留
+    const tplRow = sh.rows.get(3);
+    let lastPersonRow = 2;
+    for (let r = 3; r <= 200; r++) { if (val(r, 'B') != null || val(r, 'C') != null) lastPersonRow = r; }
+    for (let r = 3; r <= Math.max(lastPersonRow, 2 + data.people.length); r++) {
+      const row = sh.rows.get(r); if (!row) continue;
+      for (let c = colToNum('A'); c <= colToNum('AH'); c++) { const cell = row.cells.get(c); if (cell && !isFormula(cell) && cellValue(cell, ctx.sst) != null) putCell(sh, r, c, 'clear'); }
+    }
+    // 4) 填人員與每天的班別代號
+    const [yy, mm] = data.month.split('/').map(Number);
+    const daysInMonth = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+    const aiFormula = tplRow && tplRow.cells.get(colToNum('AI'));
+    data.people.forEach((p, i) => {
+      const r = 3 + i;
+      const row = getRow(sh, r);
+      const tplStyle = c => styleOf(tplRow && tplRow.cells.get(c));
+      const st = c => (row.cells.has(c) ? null : tplStyle(c));
+      // 新增的人員列：A~AH 沿用第 3 列的格式；AI（例休國特統計）沿用同一個公式
+      if (r !== 3) for (let c = colToNum('A'); c <= colToNum('AH'); c++) if (!row.cells.has(c) && tplRow && tplRow.cells.has(c)) putCell(sh, r, c, 'clear', null, tplStyle(c));
+      if (r !== 3 && aiFormula && !row.cells.has(colToNum('AI'))) {
+        const f = aiFormula.inner.replace(/<v>[\s\S]*?<\/v>|<v\/>/g, '').replace(/([A-Z]+)3\b/g, `$1${r}`);
+        const sa = styleOf(aiFormula) != null ? ` s="${styleOf(aiFormula)}"` : '';
+        row.cells.set(colToNum('AI'), { attrs: ` r="AI${r}"${sa}`, inner: f, xml: `<c r="AI${r}"${sa}>${f}</c>` });
+      }
+      putCell(sh, r, 'B', 'str', p.nid || '', st(colToNum('B')));
+      putCell(sh, r, 'C', 'str', p.name, st(colToNum('C')));
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ymd = `${data.month}/${String(d).padStart(2, '0')}`;
+        const s = p.days[ymd];
+        if (!s) continue;
+        const sMin = hm(s.s), eMin = hm(s.e), b = Number(s.b) || 0;
+        const code = codeByKey[keyOf(sMin, eMin, b)] || (codeByKey[keyOf(sMin, eMin, b)] = newCode(sMin, eMin, b));
+        putCell(sh, r, DAY_COL0 + d - 1, 'str', code, st(DAY_COL0 + d - 1));
+      }
+    });
+    return { bytes: await finish(ctx, sheet, sh), sheetName: sheet.name, addedCodes: added, codes, fixedCodes };
+  }
+
+  function outputName(form, templateName, month) {
+    const ym = ymCompact(month);
+    if (form === 'f1') return templateName.replace(/^f1-\d{6}/i, 'f1-' + ym);
+    if (form === 'f2') return templateName.replace(/\d{6}(?=\.xlsm$)/i, ym);
+    return templateName.replace(/^f3-\d{6}/i, 'f3-' + ym);
+  }
+  function b64ToBytes(b64) { const bin = atob(b64); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+
+  // F1：讀範本裡「上個月」那張工作表已填的人員與薪資數字，給畫面預先帶入（沿用她上次手填的值）
+  async function peekF1(data) {
+    const ctx = await openWorkbook(b64ToBytes(data.template.base64));
+    const monthSheets = ctx.sheets.filter(s => /^\d{4}[0-9０-９]{2}$/.test(s.name));
+    const sheet = monthSheets[monthSheets.length - 1];
+    if (!sheet) return { sheetName: '', people: [] };
+    const sh = await loadSheet(ctx, sheet);
+    const people = [];
+    [...sh.rows.keys()].sort((a, b) => a - b).forEach(r => {
+      if (r < 2) return;
+      const row = sh.rows.get(r);
+      const v = col => cellValue(row.cells.get(colToNum(col)), ctx.sst);
+      if (v('V') == null || v('V') === '') return;
+      people.push({ name: String(v('V')).trim(), nid: String(v('W') || '').trim(), baseWage: v('Y'), salary: v('AA') });
+    });
+    return { sheetName: sheet.name, people };
+  }
+  // F3：範本班別表裡「時間填法跟顧問範例不一樣」的代號（第二格空白、第三格才是下班），顧問表的工時會算成 0
+  async function peekF3Codes(data) {
+    const ctx = await openWorkbook(b64ToBytes(data.template.base64));
+    const monthSheets = ctx.sheets.filter(s => /^\d{6}班表$/.test(s.name));
+    const sheet = monthSheets[monthSheets.length - 1];
+    if (!sheet) return [];
+    const sh = await loadSheet(ctx, sheet);
+    const val = (r, col) => cellValue(sh.rows.get(r) && sh.rows.get(r).cells.get(colToNum(col)), ctx.sst);
+    const odd = [];
+    for (let r = 3; r <= 99; r++) {
+      const code = val(r, 'AJ'); if (code == null || code === '') break;
+      if ((val(r, 'AM') == null || val(r, 'AM') === '') && val(r, 'AN') != null && val(r, 'AN') !== '') odd.push(String(code));
+    }
+    return odd;
+  }
+
+  // 從底稿讀「姓名 → 身分證字號」對照（F1：V/W，F2：A/B，F3：C/B），系統裡缺身分證字號時拿來補
+  async function peekIds(form, data) {
+    const ctx = await openWorkbook(b64ToBytes(data.template.base64));
+    let sheet, nameCol, idCol, firstRow;
+    if (form === 'f1') { const ms = ctx.sheets.filter(s => /^\d{4}[0-9０-９]{2}$/.test(s.name)); sheet = ms[ms.length - 1]; nameCol = 'V'; idCol = 'W'; firstRow = 2; }
+    else if (form === 'f2') { sheet = ctx.sheets.find(s => s.name === '請假紀錄') || ctx.sheets[0]; nameCol = 'A'; idCol = 'B'; firstRow = 3; }
+    else { const ms = ctx.sheets.filter(s => /^\d{6}班表$/.test(s.name)); sheet = ms[ms.length - 1]; nameCol = 'C'; idCol = 'B'; firstRow = 3; }
+    const map = {};
+    if (!sheet) return map;
+    const sh = await loadSheet(ctx, sheet);
+    sh.rows.forEach((row, r) => {
+      if (r < firstRow) return;
+      const n = cellValue(row.cells.get(colToNum(nameCol)), ctx.sst), id = cellValue(row.cells.get(colToNum(idCol)), ctx.sst);
+      if (n && id && typeof n === 'string' && typeof id === 'string') map[n.trim()] = id.trim();
+    });
+    return map;
+  }
+
+  async function build(form, data) {
+    const ctx = await openWorkbook(b64ToBytes(data.template.base64));
+    const res = form === 'f1' ? await fillF1(ctx, data) : form === 'f2' ? await fillF2(ctx, data) : await fillF3(ctx, data);
+    res.fileName = outputName(form, data.template.fileName, data.month);
+    return res;
+  }
+  return { build, peekF1, peekF3Codes, peekIds, softTime, softToMins, excelDate, excelTime, readZip, entryText, colToNum, numToCol };
+})();
+// ── 勞資顧問報表畫面 ──
+let cxState=null;
+function cxReset(){ cxState=null; const p=document.getElementById('cx-panel'); if(p) p.innerHTML=''; const m=document.getElementById('cx-msg'); if(m){ m.textContent=''; m.className='form-msg'; } }
+function cxMaskId(id){ id=String(id||''); return id.length>5?id.slice(0,2)+'＊＊＊＊'+id.slice(-3):(id||'<span style="color:var(--rose)">缺</span>'); }
+const CX_FORM_NAME={f1:'F1 薪資勞健保',f2:'F2 請假紀錄',f3:'F3 排班班表'};
+let cxBusy=false;
+async function cxPrepare(form){
+  if(cxBusy) return;
+  const msg=document.getElementById('cx-msg'), panel=document.getElementById('cx-panel');
+  const mv=document.getElementById('report-month').value;
+  if(!mv){ msg.textContent='請先在上方選擇報表月份'; msg.className='form-msg err'; return; }
+  const month=mv.replace('-','/');
+  cxBusy=true; panel.innerHTML=''; msg.textContent=`正在讀取顧問資料夾裡最近一次的 ${CX_FORM_NAME[form]} 檔案…`; msg.className='form-msg';
+  try{
+    const data=await api('get_consultant_export',{form,month});
+    // 系統裡缺身分證字號的人，用底稿（上個月顧問檔）裡同名的那一筆補上，並提醒去員工資料補登
+    const idMap=await CX.peekIds(form, data);
+    const list=form==='f2'?data.rows:data.people;
+    const filled=new Set(), missing=new Set();
+    list.forEach(x=>{ if(!x.nid){ if(idMap[x.name]){ x.nid=idMap[x.name]; filled.add(x.name); } else missing.add(x.name); } });
+    data.warnings=(data.warnings||[]).filter(w=>!/身分證字號/.test(w))
+      .concat([...filled].map(n=>`${n} 在系統裡沒有身分證字號，已從上個月的顧問檔案帶入；建議到「員工資料與任用」補上`))
+      .concat([...missing].map(n=>`${n} 沒有身分證字號（系統和上個月檔案都沒有），ID 欄會是空白`));
+    cxState={form,month,data,built:null};
+    msg.textContent='';
+    if(form==='f1') await cxRenderF1(); else await cxBuildAndShow();
+  }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
+  finally{ cxBusy=false; }
+}
+function cxTemplateLine(){
+  const t=cxState.data.template;
+  return `<div class="meta-text">底稿：${dupEsc(t.fileName)}　→　下載檔名：<b>${dupEsc(cxOutName())}</b></div>`;
+}
+function cxOutName(){ const t=cxState.data.template, ym=cxState.month.replace('/',''); const f=cxState.form;
+  return f==='f1'?t.fileName.replace(/^f1-\d{6}/i,'f1-'+ym):f==='f2'?t.fileName.replace(/\d{6}(?=\.xlsm$)/i,ym):t.fileName.replace(/^f3-\d{6}/i,'f3-'+ym); }
+function cxWarnings(extra){
+  const w=(cxState.data.warnings||[]).concat(extra||[]);
+  return w.length?`<div style="background:var(--amber-lo);color:var(--amber);border-radius:8px;padding:9px 12px;font-size:13px;line-height:1.7">${w.map(x=>'⚠ '+dupEsc(x)).join('<br>')}</div>`:'';
+}
+async function cxBuildAndShow(){
+  const panel=document.getElementById('cx-panel'), d=cxState.data, form=cxState.form;
+  const built=await CX.build(form, Object.assign({month:cxState.month}, d));
+  cxState.built=built;
+  let body='', extra=[];
+  if(form==='f2'){
+    body=d.rows.length?`<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>姓名</th><th>ID</th><th>日期</th><th>假別</th><th>起</th><th>訖</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td>${dupEsc(r.name)}</td><td>${cxMaskId(r.nid)}</td><td>${dupEsc(r.date)}</td><td>${dupEsc(r.type)}</td><td>${dupEsc(r.start)}</td><td>${dupEsc(r.end)}</td></tr>`).join('')}</tbody></table></div>`
+      :'<div class="empty-state">這個月沒有已核准的請假（檔案會是空白的請假表）</div>';
+  }else{
+    const fixedHtml=(built.fixedCodes&&built.fixedCodes.length)?`<div style="background:var(--green-lo);color:var(--green);border-radius:8px;padding:9px 12px;font-size:13px;line-height:1.7">已修正班別 ${dupEsc(built.fixedCodes.join('、'))} 的時間填法（原本下班時間填在第二個「上班」格，顧問表的工時會算成 0），現在依顧問範例改成「上班、下班」兩格，<b>時間本身沒有變</b>。這次寄給顧問時可以順便告知一聲。</div>`:'';
+    const codeOf={}; (built.codes||[]).forEach(c=>{ codeOf[c.code]=c; });
+    const rows=d.people.map(p=>{ const n=Object.keys(p.days).length; return `<tr><td>${dupEsc(p.name)}</td><td>${cxMaskId(p.nid)}</td><td style="text-align:right">${n} 天</td></tr>`; }).join('');
+    body=d.people.length?`<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>姓名</th><th>ID</th><th style="text-align:right">排班天數</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty-state">這個月沒有排班制人員</div>';
+    body+=fixedHtml;
+    if(built.addedCodes&&built.addedCodes.length){
+      const hm=m=>`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`;
+      body+=`<div style="background:var(--blue-lo);color:var(--deep-blue);border-radius:8px;padding:9px 12px;font-size:13px;line-height:1.7"><b>新增班別</b>（這個月出現了舊班別表沒有的時間，已依顧問規則「只新增、不改舊的」加在班別表最後）：<br>${built.addedCodes.map(c=>`${dupEsc(c.code)}（${dupEsc(c.name)}）${hm(c.start)}–${hm(c.end)}${c.brk?`，休息 ${hm(c.breakAt)}–${hm(c.breakAt+c.brk)}`:''}`).join('<br>')}<br><span style="font-size:12px">休息時間是系統推估的（上班滿 4 小時後休息），如果實際不是這個時段請告訴我。</span></div>`;
+    }
+  }
+  panel.innerHTML=`<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--border);padding-top:12px">
+    <div style="font-weight:700">${CX_FORM_NAME[form]}　${dupEsc(cxState.month)}</div>
+    ${cxTemplateLine()}${cxWarnings(extra)}${body}
+    <button class="btn-primary" style="width:auto;padding:10px 22px;align-self:flex-start" onclick="cxDownload()">下載檔案</button></div>`;
+}
+async function cxRenderF1(){
+  const panel=document.getElementById('cx-panel'), d=cxState.data;
+  const prev=await CX.peekF1(d);
+  const byId={}, byName={}; prev.people.forEach(p=>{ if(p.nid) byId[p.nid]=p; byName[p.name]=p; });
+  const monthlyY=prev.people.filter(p=>p.salary!=null&&p.baseWage!=null).map(p=>p.baseWage);
+  const commonY=monthlyY.length?monthlyY.sort((a,b)=>monthlyY.filter(v=>v===b).length-monthlyY.filter(v=>v===a).length)[0]:'';
+  cxState.f1rows=d.people.map(p=>{
+    const old=(p.nid&&byId[p.nid])||byName[p.name]||null;
+    let y, ySrc, sal, sSrc;
+    if(p.payScheme==='HOURLY'){
+      if(p.hourlyRate!=null){ y=p.hourlyRate; ySrc='系統時薪'; } else if(old&&old.baseWage!=null){ y=old.baseWage; ySrc='沿用上月檔案'; } else { y=''; ySrc='請填寫'; }
+      sal=''; sSrc='時薪人員不填';
+    }else{
+      if(old&&old.baseWage!=null){ y=old.baseWage; ySrc='沿用上月檔案'; } else if(commonY!==''){ y=commonY; ySrc='同其他月薪人員'; } else { y=''; ySrc='請填寫'; }
+      if(p.monthlyBase!=null){ sal=p.monthlyBase; sSrc='系統任用條件'; } else if(old&&old.salary!=null){ sal=old.salary; sSrc='沿用上月檔案'; } else { sal=''; sSrc='請填寫'; }
+    }
+    return {eid:p.eid,name:p.name,nid:p.nid||(old&&old.nid)||'',hourly:p.payScheme==='HOURLY',y,ySrc,sal,sSrc,sick:p.sickHours||'',personal:p.personalHours||'',include:true,isNew:!old};
+  });
+  const rows=cxState.f1rows.map((r,i)=>`<tr>
+    <td><input type="checkbox" ${r.include?'checked':''} onchange="cxState.f1rows[${i}].include=this.checked" style="width:17px;height:17px"></td>
+    <td>${dupEsc(r.name)}${r.isNew?' <span class="status-pill accent" style="font-size:11px">上月檔案沒有</span>':''}</td><td>${cxMaskId(r.nid)}</td><td>${r.hourly?'時薪':'月薪'}</td>
+    <td><input type="number" class="form-input" style="width:110px;padding:6px 8px" value="${r.y}" oninput="cxState.f1rows[${i}].y=this.value"><div class="meta-text" style="font-size:11px">${r.ySrc}</div></td>
+    <td>${r.hourly?'<span class="meta-text">—</span>':`<input type="number" class="form-input" style="width:110px;padding:6px 8px" value="${r.sal}" oninput="cxState.f1rows[${i}].sal=this.value"><div class="meta-text" style="font-size:11px">${r.sSrc}</div>`}</td>
+    <td><input type="number" class="form-input" style="width:80px;padding:6px 8px" min="0" step="0.5" value="${r.sick}" oninput="cxState.f1rows[${i}].sick=this.value"></td>
+    <td><input type="number" class="form-input" style="width:80px;padding:6px 8px" min="0" step="0.5" value="${r.personal}" oninput="cxState.f1rows[${i}].personal=this.value"></td></tr>`).join('');
+  panel.innerHTML=`<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--border);padding-top:12px">
+    <div style="font-weight:700">F1 薪資勞健保　${dupEsc(cxState.month)}</div>
+    ${cxTemplateLine()}${cxWarnings()}
+    <div style="font-size:12.5px;color:var(--text-soft);line-height:1.7">會填「薪獎年月（＝這個月）、編號、姓名、ID、基本工資、底薪、當月底薪、病假時數、事假時數」，其他欄位都是顧問的公式（病假／事假扣款會由顧問公式自動算）。病假／事假時數是這個月<b>已核准</b>的請假自動加總，生理假不算在內。<br>「基本工資」月薪人員是沿用上月檔案的數字；<b>政府調整基本工資的月份，請在這裡改成新的數字</b>（系統不會自己改）。時薪人員填時薪。</div>
+    <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>列入</th><th>姓名</th><th>ID</th><th>計薪</th><th>基本工資／時薪</th><th>底薪（＝當月底薪）</th><th>病假時數</th><th>事假時數</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty-state">這個月沒有在職人員</td></tr>'}</tbody></table></div>
+    <button class="btn-primary" style="width:auto;padding:10px 22px;align-self:flex-start" onclick="cxBuildF1()">確認並下載</button></div>`;
+}
+async function cxBuildF1(){
+  const msg=document.getElementById('cx-msg');
+  const people=cxState.f1rows.filter(r=>r.include).map(r=>({name:r.name,nid:r.nid,baseWage:r.y===''?null:Number(r.y),salary:r.hourly||r.sal===''?null:Number(r.sal),sickHours:Number(r.sick)||0,personalHours:Number(r.personal)||0}));
+  const missing=cxState.f1rows.filter(r=>r.include&&(r.y===''||(!r.hourly&&r.sal===''))).map(r=>r.name);
+  if(missing.length&&!confirm(`${missing.join('、')} 還有數字沒填，確定要直接下載嗎？`)) return;
+  try{
+    cxState.built=await CX.build('f1',{month:cxState.month,people,template:cxState.data.template});
+    cxDownload();
+  }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
+}
+function cxDownload(){
+  if(!cxState||!cxState.built) return;
+  const blob=new Blob([cxState.built.bytes],{type:'application/vnd.ms-excel.sheet.macroEnabled.12'});
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download=cxState.built.fileName;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+  const msg=document.getElementById('cx-msg'); msg.textContent=`✓ 已下載 ${cxState.built.fileName}`; msg.className='form-msg ok';
+}
+
 async function exportLeaveExcel(){
   const monthVal=document.getElementById('report-month').value;
   const msg=document.getElementById('report-msg');
@@ -6656,6 +7373,26 @@ function rbQuickRange(offset){
   rbClearPreview();
 }
 function rbClearPreview(){ document.getElementById('rb-preview-card').style.display='none'; rbDates=[]; }
+// 預覽月曆：符合條件的日子預設全部勾選，管理員可以把不要排的那幾天取消勾選，不用排完再去月表一天一天刪
+function rbCalendarHtml(dates){
+  const set=new Set(dates), months=[...new Set(dates.map(d=>d.slice(0,7)))];
+  return months.map(ym=>{
+    const [y,m]=ym.split('/').map(Number), lead=(new Date(y,m-1,1).getDay()+6)%7, n=new Date(y,m,0).getDate();
+    let h=`<div style="margin-top:10px;font-weight:700;color:var(--charcoal)">${y} 年 ${m} 月</div><div class="rb-cal">`+['一','二','三','四','五','六','日'].map(w=>`<div class="rb-wd">${w}</div>`).join('');
+    for(let i=0;i<lead;i++) h+='<div class="rb-off rb-blank"></div>';
+    for(let d=1; d<=n; d++){
+      const ymd=rbYmd(y,m,d);
+      h+=set.has(ymd)?`<label><span>${d}</span><input type="checkbox" class="rb-date" value="${ymd}" checked onchange="this.parentNode.classList.toggle('unpicked',!this.checked);rbUpdateCount()"></label>`:`<div class="rb-off">${d}</div>`;
+    }
+    return h+'</div>';
+  }).join('');
+}
+function rbPickedDates(){ return [...document.querySelectorAll('.rb-date:checked')].map(c=>c.value); }
+function rbUpdateCount(){
+  const n=rbPickedDates().length, p=rbSelectedEids().length, el=document.getElementById('rb-count'), btn=document.getElementById('rb-create-btn');
+  if(el) el.textContent=`共 ${n} 天 × ${p} 人 ＝ ${n*p} 筆`;
+  if(btn) btn.disabled=!n;
+}
 function rbSelectedEids(){ return [...document.querySelectorAll('.rb-emp:checked')].map(c=>c.value); }
 function rbSelectedWeekdays(){ return [...document.querySelectorAll('.rb-wd:checked')].map(c=>Number(c.value)); }
 async function rbPreview(){
@@ -6687,11 +7424,17 @@ async function rbPreview(){
   const names=eids.map(id=>(rbEmployees.find(x=>x.eid===id)||{name:id}).name).join('、');
   const brk=document.getElementById('rb-break').value||0;
   const wdText=[1,2,3,4,5,6,0].filter(i=>wds.includes(i)).map(i=>RB_WD[i]).join('、');
-  box.innerHTML=`<b>${eids.length} 位</b>：${dupEsc(names)}<br>期間：${dupEsc(s)} ～ ${dupEsc(e)}，每週${dupEsc(wdText)}<br>時間：${dupEsc(from)}–${dupEsc(to)}，休息 ${dupEsc(brk)} 分鐘<br><b>共 ${dates.length} 天 × ${eids.length} 人 ＝ ${dates.length*eids.length} 筆</b><br><span style="color:var(--text-soft)">日期：${dates.map(d=>d.slice(5)).join('、')}</span>${skipped.length?`<br><span style="color:var(--amber)">已略過休息日：${dupEsc(skipped.join('、'))}</span>`:''}<br><span style="color:var(--text-soft)">${document.getElementById('rb-conflict').value==='overwrite'?'已有排班的日子會被覆蓋':'已有排班的日子會保留原本的'}</span>`;
+  box.innerHTML=`<b>${eids.length} 位</b>：${dupEsc(names)}<br>期間：${dupEsc(s)} ～ ${dupEsc(e)}，每週${dupEsc(wdText)}<br>時間：${dupEsc(from)}–${dupEsc(to)}，休息 ${dupEsc(brk)} 分鐘${skipped.length?`<br><span style="color:var(--amber)">已略過休息日：${dupEsc(skipped.join('、'))}</span>`:''}<br><span style="color:var(--text-soft)">${document.getElementById('rb-conflict').value==='overwrite'?'已有排班的日子會被覆蓋':'已有排班的日子會保留原本的'}</span>
+    <div style="margin-top:10px;font-weight:700">下面是會排班的日子，<span style="color:var(--deep-blue)">不要排的那幾天點一下取消勾選</span>就好：</div>
+    ${rbCalendarHtml(dates)}
+    <div id="rb-count" style="margin-top:8px;font-weight:700"></div>`;
+  rbUpdateCount();
   btn.style.display='block'; btn.disabled=false; card.style.display='block';
 }
 async function rbCreate(){
   if(rbBusy||!rbDates.length) return;
+  rbDates=rbPickedDates();
+  if(!rbDates.length){ showToast('請至少勾選一天'); return; }
   const eids=rbSelectedEids();
   if(!confirm(`確定要建立 ${eids.length} 人 × ${rbDates.length} 天的排班嗎？`)) return;
   rbBusy=true; const btn=document.getElementById('rb-create-btn'), msg=document.getElementById('rb-msg');
@@ -6933,15 +7676,16 @@ function rmRender(){
   const dates=rmDates();
   let h='<table style="border-collapse:collapse;font-size:12px;min-width:100%"><thead><tr><th style="position:sticky;left:0;background:var(--surface);text-align:left;padding:4px 8px;min-width:76px">人員</th>'+dates.map(d=>{
     const wk=attWeekday(d), off=wk==='日'||wk==='六'||rmData.holidays[d]==='休息';
-    return `<th style="padding:2px 0;min-width:40px;font-weight:400;color:${off?'var(--rose)':'var(--text-soft)'}">${Number(d.slice(8))}<br><span style="font-size:12px">${wk}</span></th>`;}).join('')+'<th style="padding:2px 6px;font-weight:400;color:var(--text-soft);min-width:44px">天數</th></tr></thead><tbody>';
+    return `<th style="padding:2px 0;min-width:40px;font-weight:400;color:${off?'var(--rose)':'var(--text-soft)'};${rmMulti?'cursor:pointer':''}" ${rmMulti?`onclick="rmSelColumn('${d}')" title="勾選這一天所有人"`:''}>${Number(d.slice(8))}<br><span style="font-size:12px">${wk}</span></th>`;}).join('')+'<th style="padding:2px 6px;font-weight:400;color:var(--text-soft);min-width:44px">天數</th></tr></thead><tbody>';
   ppl.forEach(p=>{
-    h+=`<tr><td style="position:sticky;left:0;background:var(--surface);padding:4px 8px;font-size:12px;font-weight:700;white-space:nowrap">${dupEsc(p.name)}</td>`;
+    h+=`<tr><td style="position:sticky;left:0;background:var(--surface);padding:4px 8px;font-size:12px;font-weight:700;white-space:nowrap;${rmMulti?'cursor:pointer;text-decoration:underline dotted':''}" ${rmMulti?`onclick="rmSelPerson('${dupEsc(p.eid)}')" title="勾選這個人本月所有排班"`:''}>${dupEsc(p.name)}</td>`;
     let cnt=0;
     dates.forEach(d=>{
       const r=p.days[d], wk=attWeekday(d), off=wk==='日'||wk==='六'||rmData.holidays[d]==='休息';
-      const selected=rmEditing&&rmEditing.eid===p.eid&&rmEditing.date===d;
+      const selected=!rmMulti&&rmEditing&&rmEditing.eid===p.eid&&rmEditing.date===d;
+      const picked=rmMulti&&rmSel.has(p.eid+'|'+d);
       if(r) cnt++;
-      h+=`<td style="border:1px solid var(--border);text-align:center;cursor:pointer;height:36px;line-height:1.25;${r?'background:var(--blue-lo);color:var(--deep-blue)':(off?'background:var(--bg)':'')};${selected?'outline:2px solid var(--deep-blue)':''}" onclick="rmEdit('${dupEsc(p.eid)}','${d}')">${r?`${dupEsc(r.s.slice(0,5))}<br>${dupEsc(r.e.slice(0,5))}`:''}</td>`;
+      h+=`<td style="border:1px solid var(--border);text-align:center;cursor:pointer;height:36px;line-height:1.25;${r?'background:var(--blue-lo);color:var(--deep-blue)':(off?'background:var(--bg)':'')};${selected?'outline:2px solid var(--deep-blue)':''};position:relative;${rmMulti?'padding-top:13px;height:44px;':''}${picked?'box-shadow:inset 0 0 0 2px var(--deep-blue)':''}" onclick="${rmMulti?`rmToggleCell('${dupEsc(p.eid)}','${d}')`:`rmEdit('${dupEsc(p.eid)}','${d}')`}">${rmMulti?`<span class="rm-chk${picked?' on':''}"></span>`:''}${r?`${dupEsc(r.s.slice(0,5))}<br>${dupEsc(r.e.slice(0,5))}`:''}</td>`;
     });
     h+=`<td style="border:1px solid var(--border);text-align:center;font-weight:700">${cnt}</td></tr>`;
   });
@@ -6981,6 +7725,81 @@ async function rmDelete(){
   const msg=document.getElementById('rm-msg');
   try{ await api('delete_work_schedule',{targetEid:rmEditing.eid,workDate:rmEditing.date}); showToast('✓ 已刪除排班'); await rmLoad(); }
   catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
+}
+
+// ── 排班月表「多選」：一次勾很多格，再一起刪除或改成同一個時間 ──
+let rmMulti=false, rmSel=new Set(), rmMultiBusy=false;
+function rmToggleMulti(){
+  rmMulti=!rmMulti; rmSel.clear();
+  if(rmMulti){ rmEditing=null; const c=document.getElementById('rm-edit-card'); if(c) c.style.display='none'; }
+  document.getElementById('rm-multi-bar').style.display=rmMulti?'block':'none';
+  const b=document.getElementById('rm-multi-btn'); b.textContent=rmMulti?'結束多選':'多選';
+  b.classList.toggle('btn-primary',rmMulti); b.classList.toggle('btn-secondary',!rmMulti);
+  document.getElementById('rm-m-msg').textContent='';
+  rmUpdateSelCount(); rmRender();
+}
+function rmUpdateSelCount(){
+  const el=document.getElementById('rm-sel-count'); if(!el) return;
+  const withShift=[...rmSel].filter(k=>{ const [eid,d]=k.split('|'); const p=rmData&&rmData.people.find(x=>x.eid===eid); return p&&p.days[d]; }).length;
+  el.textContent=rmSel.size?`　已勾選 ${rmSel.size} 格（其中 ${withShift} 格有排班）`:'';
+}
+function rmToggleCell(eid,d){ const k=eid+'|'+d; if(rmSel.has(k)) rmSel.delete(k); else rmSel.add(k); rmUpdateSelCount(); rmRender(); }
+function rmVisiblePeople(){ const dept=document.getElementById('rm-dept').value; return rmData.people.filter(p=>!dept||p.dept===dept); }
+function rmSelPerson(eid){
+  const p=rmData.people.find(x=>x.eid===eid); if(!p) return;
+  const keys=Object.keys(p.days).map(d=>eid+'|'+d);
+  if(!keys.length) return;
+  const allOn=keys.every(k=>rmSel.has(k));
+  keys.forEach(k=>{ if(allOn) rmSel.delete(k); else rmSel.add(k); });
+  rmUpdateSelCount(); rmRender();
+}
+function rmSelColumn(d){
+  const keys=rmVisiblePeople().map(p=>p.eid+'|'+d);
+  const allOn=keys.every(k=>rmSel.has(k));
+  keys.forEach(k=>{ if(allOn) rmSel.delete(k); else rmSel.add(k); });
+  rmUpdateSelCount(); rmRender();
+}
+function rmClearSel(){ rmSel.clear(); document.getElementById('rm-m-msg').textContent=''; rmUpdateSelCount(); rmRender(); }
+async function rmMultiDelete(){
+  if(rmMultiBusy) return;
+  const msg=document.getElementById('rm-m-msg');
+  const items=[...rmSel].map(k=>{ const [eid,date]=k.split('|'); return {eid,date}; })
+    .filter(x=>{ const p=rmData.people.find(q=>q.eid===x.eid); return p&&p.days[x.date]; });
+  if(!items.length){ msg.textContent='勾選的格子裡沒有排班可以刪除'; msg.className='form-msg err'; return; }
+  const names=[...new Set(items.map(x=>(rmData.people.find(q=>q.eid===x.eid)||{}).name))].join('、');
+  if(!confirm(`確定要刪除 ${items.length} 筆排班嗎？（${names}）\n刪除後那些日子不再是應到日，當天將無法打卡。`)) return;
+  rmMultiBusy=true; msg.textContent='刪除中…'; msg.className='form-msg';
+  try{
+    const r=await api('batch_delete_work_schedule',{items});
+    rmSel.clear(); await rmLoad(); rmUpdateSelCount();
+    msg.textContent='✓ '+r.message; msg.className='form-msg ok'; showToast('✓ '+r.message);
+  }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
+  finally{ rmMultiBusy=false; }
+}
+async function rmMultiApply(){
+  if(rmMultiBusy) return;
+  const msg=document.getElementById('rm-m-msg');
+  const from=document.getElementById('rm-m-from').value, to=document.getElementById('rm-m-to').value;
+  const brk=document.getElementById('rm-m-break').value||0, note=document.getElementById('rm-m-note').value.trim();
+  if(!rmSel.size){ msg.textContent='請先勾選格子'; msg.className='form-msg err'; return; }
+  if(!from||!to||to<=from){ msg.textContent='請確認開始與結束時間（結束要晚於開始）'; msg.className='form-msg err'; return; }
+  // 後端是「人 × 日期」整批建立：勾選日期完全一樣的人合併成同一次送出
+  const byEid={}; [...rmSel].forEach(k=>{ const [eid,d]=k.split('|'); (byEid[eid]=byEid[eid]||[]).push(d); });
+  const groups={}; Object.keys(byEid).forEach(eid=>{ const ds=byEid[eid].sort(); const key=ds.join(','); (groups[key]=groups[key]||{dates:ds,eids:[]}).eids.push(eid); });
+  if(!confirm(`確定要把勾選的 ${rmSel.size} 格都設成 ${from}–${to}（休息 ${brk} 分）嗎？\n原本有排班的會被覆蓋。`)) return;
+  rmMultiBusy=true; msg.textContent='儲存中…'; msg.className='form-msg';
+  let done=0; const errs=[];
+  for(const g of Object.values(groups)){
+    try{
+      const r=await api('batch_create_work_schedule',{eids:g.eids,dates:g.dates,scheduledStartAt:from,scheduledEndAt:to,scheduledBreakMinutes:brk,note,onConflict:'overwrite'});
+      done+=(r.created||0)+(r.updated||0);
+      if(r.skippedNotRoster) errs.push(`${r.skippedNotRoster} 筆因為當天不是排班制而略過`);
+    }catch(e){ errs.push(e.message); }
+  }
+  rmMultiBusy=false;
+  rmSel.clear(); await rmLoad(); rmUpdateSelCount();
+  msg.textContent=`✓ 已儲存 ${done} 筆`+(errs.length?`；⚠ ${errs.join('；')}`:''); msg.className=errs.length?'form-msg err':'form-msg ok';
+  if(!errs.length) showToast(`✓ 已儲存 ${done} 筆排班`);
 }
 
 // ── 送出防呆：按下去立刻鎖住按鈕並顯示「送出中」，避免以為沒反應而重按、送出兩筆 ──
