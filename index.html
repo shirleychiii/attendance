@@ -217,6 +217,30 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);min-hei
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:var(--radius-sm);border:1.5px solid var(--border);background:var(--surface);color:var(--text-soft);cursor:pointer}
 .action-btn{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:14px;font-weight:500}
 .status-pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:var(--radius-pill);border:1px solid transparent}
+/* 出勤考核確認（沿用系統的卡片／小卡／狀態標籤） */
+.rv-emp-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rv-emp-name{font-size:18px;font-weight:700}
+.rv-emp-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--text-soft)}
+.rv-tiles{margin:14px 0 4px}
+.rv-tiles .stat-tile{min-width:96px;padding:10px 12px;text-align:center}
+.rv-tiles .stat-tile .stat-value{font-size:20px;font-weight:700;color:var(--deep-blue)}
+.rv-tiles .stat-tile .stat-value.zero{color:var(--warm-gray)}
+.rv-tiles .stat-tile .stat-value small{font-size:12px;font-weight:600;color:var(--text-soft)}
+.rv-tiles .stat-tile .stat-sub{font-size:11.5px;color:var(--text-soft);margin-top:2px;min-height:15px}
+.rv-rules{font-size:12.5px;color:var(--text-soft);line-height:1.7;background:var(--bg);border-radius:var(--radius-md);padding:10px 12px;margin-top:6px}
+.rv-day{display:flex;gap:14px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--border)}
+.rv-day.is-exempt .rv-day-main{opacity:.5}
+.rv-day-main{flex:1 1 320px;min-width:0}
+.rv-date{font-size:14px;font-weight:700}
+.rv-line{font-size:13px;color:var(--text-soft);margin-top:3px}
+.rv-line b{color:var(--text);font-weight:600}
+.rv-tags{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.status-pill.solid{background:var(--rose);color:#fff}
+.rv-actions{flex:0 1 340px;display:flex;flex-direction:column;gap:8px}
+.rv-checks{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.rv-checks label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.rv-checks input{accent-color:var(--deep-blue)}
+.rv-empty{font-size:13px;color:var(--green);background:var(--green-lo);border-radius:var(--radius-md);padding:10px 12px;margin-top:12px}
 .status-pill.neutral{background:var(--neutral-lo);color:var(--text-soft)}
 .status-pill.accent{background:var(--blue-lo);color:var(--deep-blue)}
 .status-pill.success{background:var(--green-lo);color:var(--green)}
@@ -815,8 +839,9 @@ body{font-size:15px}
       <div><div style="font-size:20px;font-weight:800" id="late-stat-quarter">0</div><div style="font-size:12px;color:var(--text-soft)">本季正式遲到</div></div>
       <div><div style="font-size:20px;font-weight:800" id="late-stat-mins">0</div><div style="font-size:12px;color:var(--text-soft)">累計遲到分鐘</div></div>
     </div>
-    <div style="font-size:12px;color:var(--text-soft)">原始 <span id="late-stat-raw">0</span> 次｜待覆核 <span id="late-stat-pending">0</span> 次｜正式計入 <span id="late-stat-counted">0</span> 次</div>
+    <div style="font-size:12px;color:var(--text-soft)">全部 <span id="late-stat-raw">0</span> 次｜待確認 <span id="late-stat-pending">0</span> 次｜已計次 <span id="late-stat-counted">0</span> 次</div>
   </div></div>
+  <div id="my-late-trial" style="display:none;background:var(--blue-lo);color:var(--deep-blue);border-radius:var(--radius-md);padding:12px 14px;font-size:13px;line-height:1.7"></div>
   <div id="my-late-list"></div>
 
   <div class="section-label">歷史紀錄查詢</div>
@@ -1242,9 +1267,12 @@ body{font-size:15px}
 
     <div class="section-label" id="late-policy-label" style="display:none">遲到制度生效日與歷史資料</div>
     <div class="card" id="late-policy-card" style="display:none"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
-      <div style="font-size:12px;color:var(--text-soft)">這天之前的遲到只會列為「歷史參考」，不會觸發通知或門檻；這天（含）之後才會走正常的說明期限／正式計入流程。設定或修改後不會回頭改寫已經是正式計入的紀錄。</div>
-      <div><div class="form-label-sm">遲到制度生效日</div><input type="date" id="late-policy-date" class="form-input"></div>
-      <button class="btn-secondary" onclick="saveLatePolicyDate()">儲存生效日</button>
+      <div style="font-size:12px;color:var(--text-soft)">試行期：遲到會記錄，也會通知本人，給大家調整的機會；不通知主管。<br>正式開始後：重新計次，照公司規定處理。</div>
+      <div class="form-row-2">
+        <div><div class="form-label-sm">試行開始日</div><input type="date" id="late-trial-date" class="form-input"></div>
+        <div><div class="form-label-sm">正式開始日</div><input type="date" id="late-policy-date" class="form-input"></div>
+      </div>
+      <button class="btn-secondary" onclick="saveLatePolicyDate()">儲存日期</button>
       <div class="form-msg" id="late-policy-msg"></div>
       <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:10px">
         <div style="font-size:12px;color:var(--text-soft);margin-bottom:8px">一次性回填：先幫所有既有打卡紀錄補齊打卡ID並檢查重複，再建立對應的遲到評估（生效日前歸類為歷史參考；生效日後、部署當下之前的資料會標記「待人工複核」，不會自動轉正式或發通知，要在下方逐筆複核後才會進入正常流程）。已經回填過的打卡不會重複處理。</div>
@@ -1342,8 +1370,8 @@ body{font-size:15px}
           <div></div>
         </div>
         <div class="form-row-2">
-          <div><div class="form-label-sm">彈性上班開始</div><input type="time" id="cfg-shiftA-flexstart" class="form-input" oninput="updateShiftWorkEndPreview('A')"></div>
-          <div><div class="form-label-sm">彈性上班結束</div><input type="time" id="cfg-shiftA-flexend" class="form-input"></div>
+          <div><div class="form-label-sm">上班時間</div><input type="time" id="cfg-shiftA-flexstart" class="form-input" oninput="updateShiftWorkEndPreview('A')"></div>
+          <div><div class="form-label-sm">緩衝到幾點（超過算遲到）</div><input type="time" id="cfg-shiftA-flexend" class="form-input"></div>
         </div>
         <div class="form-row-2">
           <div><div class="form-label-sm">午休開始</div><input type="time" id="cfg-shiftA-lunchstart" class="form-input" oninput="updateShiftWorkEndPreview('A')"></div>
@@ -1352,7 +1380,7 @@ body{font-size:15px}
         <div>
           <div class="form-label-sm">最早正常下班時間（自動計算，不可編輯）</div>
           <input type="text" id="cfg-shiftA-workend" class="form-input" disabled style="opacity:.7">
-          <div style="font-size:12px;color:var(--text-soft);margin-top:5px">＝彈性上班開始+8小時工作+午休時間。實際每天的正常下班時間還是會依當天實際上班時間動態往後移，這裡只是「準時上班」情況下最早會是幾點。</div>
+          <div style="font-size:12px;color:var(--text-soft);margin-top:5px">＝上班時間+8小時工作+午休時間。實際每天的正常下班時間還是會依當天實際上班時間動態往後移，這裡只是「準時上班」情況下最早會是幾點。</div>
         </div>
         <div style="font-size:13px;font-weight:700;margin-top:6px">班別B</div>
         <div class="form-row-2">
@@ -1360,8 +1388,8 @@ body{font-size:15px}
           <div></div>
         </div>
         <div class="form-row-2">
-          <div><div class="form-label-sm">彈性上班開始</div><input type="time" id="cfg-shiftB-flexstart" class="form-input" oninput="updateShiftWorkEndPreview('B')"></div>
-          <div><div class="form-label-sm">彈性上班結束</div><input type="time" id="cfg-shiftB-flexend" class="form-input"></div>
+          <div><div class="form-label-sm">上班時間</div><input type="time" id="cfg-shiftB-flexstart" class="form-input" oninput="updateShiftWorkEndPreview('B')"></div>
+          <div><div class="form-label-sm">緩衝到幾點（超過算遲到）</div><input type="time" id="cfg-shiftB-flexend" class="form-input"></div>
         </div>
         <div class="form-row-2">
           <div><div class="form-label-sm">午休開始</div><input type="time" id="cfg-shiftB-lunchstart" class="form-input" oninput="updateShiftWorkEndPreview('B')"></div>
@@ -1370,7 +1398,7 @@ body{font-size:15px}
         <div>
           <div class="form-label-sm">最早正常下班時間（自動計算，不可編輯）</div>
           <input type="text" id="cfg-shiftB-workend" class="form-input" disabled style="opacity:.7">
-          <div style="font-size:12px;color:var(--text-soft);margin-top:5px">＝彈性上班開始+8小時工作+午休時間。實際每天的正常下班時間還是會依當天實際上班時間動態往後移，這裡只是「準時上班」情況下最早會是幾點。</div>
+          <div style="font-size:12px;color:var(--text-soft);margin-top:5px">＝上班時間+8小時工作+午休時間。實際每天的正常下班時間還是會依當天實際上班時間動態往後移，這裡只是「準時上班」情況下最早會是幾點。</div>
         </div>
         <button class="btn-primary" onclick="saveShiftConfig()">儲存班別設定</button>
         <div class="form-msg" id="cfg-shift-msg"></div>
@@ -1442,17 +1470,21 @@ body{font-size:15px}
       <button class="btn-secondary" id="btn-export-roster" onclick="exportRosterExcel()" style="display:none"><span id="icon-report-roster"></span> 員工名冊（Google 試算表，內部查看用）</button>
       <button class="btn-secondary" id="btn-export-payroll" onclick="exportPayrollPdf()" style="display:none"><span id="icon-report-payroll"></span> 產生薪資明細表 PDF</button>
     </div></div>
-    <div class="card" id="pdf-review-panel" style="display:none">
-      <div class="card-inner" style="display:flex;flex-direction:column;gap:8px">
-        <div style="font-size:13px;font-weight:700">出勤考核審核（勾選是否計入異常／已豁免／已通知）</div>
-        <div style="font-size:12px;color:var(--text-soft)">確認後才會產生 PDF，勾選結果會自動記住</div>
+    <div id="pdf-review-panel" style="display:none;flex-direction:column;gap:12px">
+      <div class="hero-card" style="min-height:0">
+        <div class="hero-text">
+          <div class="hero-greet">出勤考核確認</div>
+          <div class="hero-who" style="display:block;line-height:1.7">系統已自動判斷每一天的狀況。請確認是否計入；勾「已豁免」的日子不會算進統計。你的選擇會自動記住，下次打開還在。</div>
+          <div id="pdf-review-period" style="font-size:13px;margin-top:8px"></div>
+        </div>
+        <span class="art art-meeting hero-art" role="img" aria-label=""></span>
       </div>
-      <div id="pdf-review-list"></div>
-      <div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
-        <button class="btn-primary" onclick="confirmGeneratePdf()">確認並產生 PDF</button>
+      <div id="pdf-review-list" style="display:flex;flex-direction:column;gap:12px"></div>
+      <div class="card"><div class="card-inner" style="display:flex;flex-direction:column;gap:10px">
+        <button class="btn-primary" onclick="confirmGeneratePdf()">儲存並下載 PDF</button>
         <button class="btn-secondary" onclick="document.getElementById('pdf-review-panel').style.display='none'">取消</button>
         <div class="form-msg" id="pdf-review-msg"></div>
-      </div>
+      </div></div>
     </div>
 
     <div class="section-label" id="payroll-publish-label" style="display:none">薪資單發布與簽核進度</div>
@@ -1615,12 +1647,13 @@ function normalEndMin(sh,recognizedInMin){
   if(recognizedInMin==null) return shMin(sh.flexStart)+8*60+lunchDur;
   return recognizedInMin+8*60+lunchDur;
 }
-// 遲到分鐘＝[彈性上班結束,實際打卡) 這段空窗，扣掉已核准請假／午休蓋住的部分後還剩多少
+// 上班時間是 flexStart，flexEnd 只是緩衝的最後一刻。超過緩衝才算遲到，分鐘數從上班時間起算（跟後端一致）
 function lateMinutesFor(sh,rawInMin,leaveIntervalsToday){
-  const flexEndMin=shMin(sh.flexEnd);
+  const startMin=shMin(sh.flexStart), flexEndMin=shMin(sh.flexEnd);
   if(rawInMin==null||rawInMin<=flexEndMin) return 0;
-  const covered=coveredMinsInWindow(flexEndMin,rawInMin,(leaveIntervalsToday||[]).concat([lunchIntervalOf(sh)]));
-  return Math.max(0,(rawInMin-flexEndMin)-covered);
+  const iv=(leaveIntervalsToday||[]).concat([lunchIntervalOf(sh)]);
+  if((rawInMin-flexEndMin)-coveredMinsInWindow(flexEndMin,rawInMin,iv)<=0) return 0;
+  return Math.max(0,(rawInMin-startMin)-coveredMinsInWindow(startMin,rawInMin,iv));
 }
 // 早退分鐘＝[實際下班時間,正常下班時間) 這段空窗，扣掉已核准請假蓋住的部分後還剩多少
 function earlyMinutesFor(sh,normalEnd,actualOutMin,leaveIntervalsToday){
@@ -1665,7 +1698,7 @@ function leaveIntervalsForDate(sh,leaveRowsForDay,dateStr){
   return {intervals,hasUnparsable};
 }
 // 員工管理表單的班別下拉選單用；管理頁「系統設定」載入後會覆寫成實際設定的班別名稱
-let shiftNames={ A:'班別A（9:00-9:30彈性上班）', B:'班別B（8:30-9:00彈性上班）' };
+let shiftNames={ A:'班別A（9:00 上班，緩衝到 9:30）', B:'班別B（8:30 上班，緩衝到 9:00）' };
 
 // ── Attendance UI Foundation：統一SVG icon（lucide風格：24x24 viewBox、圓角線條），
 // 給任用條件／排班／工時這幾個新頁面用，不動既有頁面的emoji（避免全站大改版）。
@@ -2221,7 +2254,7 @@ async function checkLateNoticeReminder(){
     lateNoticesCache=(result.notifications||[]).filter(n=>n.targetType==='員工'&&n.validityStatus==='active'&&!['acknowledged','responded'].includes(n.engagementStatus));
     const banner=document.getElementById('late-notice-banner');
     if(lateNoticesCache.length){
-      document.getElementById('late-notice-text').textContent=`你有 ${lateNoticesCache.length} 筆遲到通知待確認`;
+      document.getElementById('late-notice-text').textContent=`你有 ${lateNoticesCache.length} 則上班打卡提醒`;
       banner.style.display='block';
     } else {
       banner.style.display='none';
@@ -2246,10 +2279,10 @@ function renderLateNoticeList(){
     <div class="settings-row" style="flex-direction:column;align-items:stretch;gap:8px">
       <div style="white-space:pre-line;font-size:12px">${n.fullText||n.briefText}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn-secondary" style="font-size:12px;padding:6px 10px" onclick="ackLateNotice('${n.id}','已閱讀並了解')">已閱讀並了解</button>
-        <button class="btn-secondary" style="font-size:12px;padding:6px 10px" onclick="ackLateNoticeWithNote('${n.id}','補充本次遲到原因')">補充原因</button>
-        <button class="btn-secondary" style="font-size:12px;padding:6px 10px" onclick="ackLateNoticeWithNote('${n.id}','申請覆核')">申請覆核（至下方我的遲到紀錄選擇）</button>
-        <button class="btn-secondary" style="font-size:12px;padding:6px 10px" onclick="ackLateNoticeGoPatch('${n.id}')">提出補卡或請假申請</button>
+        <button class="btn-secondary" style="font-size:12px;padding:6px 10px" onclick="ackLateNotice('${n.id}','已閱讀並了解')">我知道了</button>
+        <button class="btn-secondary" style="font-size:12px;padding:6px 10px" onclick="ackLateNoticeWithNote('${n.id}','補充本次遲到原因')">說明原因</button>
+        ${n.code==='BUFFER-FREQUENT'?'':`<button class="btn-secondary" style="font-size:12px;padding:6px 10px" onclick="ackLateNoticeWithNote('${n.id}','申請覆核')">申請覆核</button>
+        <button class="btn-secondary" style="font-size:12px;padding:6px 10px" onclick="ackLateNoticeGoPatch('${n.id}')">補請假或補卡</button>`}
       </div>
     </div>
   `).join('');
@@ -2846,7 +2879,7 @@ async function loadRecords(){
     Object.entries(byDate).forEach(([dateStr,{in:inT,out:outT}])=>{
       if(inT) days++;
       if(inT){
-        // 遲到＝[彈性上班結束,實際打卡) 這段空窗，扣掉已核准請假／午休蓋住的部分後還剩多少
+        // 超過緩衝時間才算遲到，分鐘數從上班時間起算，扣掉已核准請假／午休（見 lateMinutesFor）
         const todayLateMins=lateMinutesFor(sh,shMin(inT),leaveIntervalsFor(dateStr));
         if(todayLateMins>0){ lateCount++; lateMins+=todayLateMins; }
       }
@@ -3301,14 +3334,24 @@ async function loadMyLateRecords(){
     document.getElementById('late-stat-raw').textContent=s.rawCount||0;
     document.getElementById('late-stat-pending').textContent=s.pendingCount||0;
     document.getElementById('late-stat-counted').textContent=s.countedCount||0;
+    const pol=statsResult.policy||{}, trialEl=document.getElementById('my-late-trial');
+    const ymdText=d=>String(d||'').split('/').map(Number).join('/');
+    const statusText=r=>r.source==='trial'&&r.status!=='已排除'?'試行期紀錄'
+      :r.status==='原始待確認'?`待確認。${ymdText(r.deadline).slice(5)} 以前（含當天）可以申請請假、補卡或覆核`
+      :r.status==='正式計入'?'記 1 次遲到'
+      :r.status==='已排除'?'已取消':r.status;
+    if(pol.phase==='TRIAL'){
+      trialEl.innerHTML=`<b>現在是試行期</b><br>遲到一樣會記錄，這段時間是給大家調整的機會。<br>${ymdText(pol.effectiveDate)} 起重新計次，遲到就會照公司規定處理。${s.trialCount?`<br>試行期間遲到 ${s.trialCount} 次`:''}`;
+      trialEl.style.display='block';
+    } else trialEl.style.display='none';
     const rows=(listResult.assessments||[]).filter(r=>r.status!=='歷史參考');
     if(!rows.length){ listEl.innerHTML=''; return; }
     listEl.innerHTML=`<div class="card"><div class="card-inner" style="display:flex;flex-direction:column;gap:8px">
       ${rows.slice(0,20).map(r=>`
         <div style="border-bottom:1px solid var(--border);padding-bottom:8px">
-          <div style="font-size:12px">${r.date}　實際上班 ${r.actualIn}　遲到 ${r.lateMins} 分</div>
-          <div style="font-size:12px;color:var(--text-soft)">狀態：${r.status}${r.status==='原始待確認'?`（說明/覆核期限 ${r.deadline}）`:''}${r.excludeReason?'（'+r.excludeReason+'）':''}</div>
-          ${(r.status==='正式計入'||r.status==='原始待確認')?`<button class="btn-secondary" style="font-size:12px;padding:4px 8px;margin-top:4px" onclick="requestLateReview('${r.id}')">申請覆核</button>`:''}
+          <div style="font-size:12px">${r.date}　${r.actualIn} 打卡　遲到 ${r.lateMins} 分鐘</div>
+          <div style="font-size:12px;color:var(--text-soft)">${statusText(r)}${r.excludeReason?'（'+r.excludeReason+'）':''}</div>
+          ${['正式計入','原始待確認','試行待確認','試行計入'].includes(r.status)?`<button class="btn-secondary" style="font-size:12px;padding:4px 8px;margin-top:4px" onclick="requestLateReview('${r.id}')">申請覆核</button>`:''}
         </div>
       `).join('')}
     </div></div>`;
@@ -4127,8 +4170,8 @@ async function loadAdminGpsConfig(){
     document.getElementById('cfg-shiftB-lunchend').value = cfg['班別B午休結束'] || '13:00';
     updateShiftWorkEndPreview('A'); updateShiftWorkEndPreview('B');
     shiftNames = {
-      A: `${cfg['班別A名稱']||'標準班'}（${cfg['班別A彈性上班開始']||'09:00'}-${cfg['班別A彈性上班結束']||'09:30'}彈性上班）`,
-      B: `${cfg['班別B名稱']||'早班'}（${cfg['班別B彈性上班開始']||'08:30'}-${cfg['班別B彈性上班結束']||'09:00'}彈性上班）`,
+      A: `${cfg['班別A名稱']||'標準班'}（${cfg['班別A彈性上班開始']||'09:00'} 上班，緩衝到 ${cfg['班別A彈性上班結束']||'09:30'}）`,
+      B: `${cfg['班別B名稱']||'早班'}（${cfg['班別B彈性上班開始']||'08:30'} 上班，緩衝到 ${cfg['班別B彈性上班結束']||'09:00'}）`,
     };
   } catch(e) {
     document.getElementById('cfg-addr').value = gpsConfig.addr || '台北市中山區民生東路二段151號8樓';
@@ -5930,14 +5973,17 @@ async function loadLatePolicyDate(){
   try{
     const result=await api('get_late_thresholds');
     document.getElementById('late-policy-date').value=(result.policyEffectiveDate||'').replace(/\//g,'-');
+    document.getElementById('late-trial-date').value=(result.trialStartDate||'').replace(/\//g,'-');
   }catch(e){}
 }
 async function saveLatePolicyDate(){
   const msg=document.getElementById('late-policy-msg');
   const val=document.getElementById('late-policy-date').value;
-  if(!val){ msg.textContent='請選擇日期'; msg.className='form-msg err'; return; }
+  const trial=document.getElementById('late-trial-date').value;
+  if(!val){ msg.textContent='請選擇正式開始日'; msg.className='form-msg err'; return; }
+  if(trial&&trial>=val){ msg.textContent='試行開始日要早於正式開始日'; msg.className='form-msg err'; return; }
   try{
-    await api('update_settings',{settings:{'遲到制度生效日':val.replace(/-/g,'/')}});
+    await api('update_settings',{settings:{'遲到制度生效日':val.replace(/-/g,'/'),'遲到制度試行開始日':trial.replace(/-/g,'/')}});
     msg.textContent='✓ 已儲存'; msg.className='form-msg ok';
   }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
 }
@@ -6227,38 +6273,92 @@ async function startPdfReview(){
   msg.textContent='計算中…';msg.className='form-msg';
   try{
     const result=await api('get_monthly_review_data',{month});
-    pdfReviewData={month, employees:result.employees||[]};
+    pdfReviewData={month, employees:result.employees||[], period:result.period||null};
     renderPdfReviewPanel();
     msg.textContent='';
     const panel=document.getElementById('pdf-review-panel');
-    panel.style.display='block';
+    panel.style.display='flex';
     panel.scrollIntoView({behavior:'smooth',block:'start'});
   }catch(e){ msg.textContent='⚠ '+e.message; msg.className='form-msg err'; }
 }
 
+function rvMins(m){m=Math.round(m||0);if(m<60)return m+' 分';const h=Math.floor(m/60),r=m%60;return r?`${h} 小時 ${r} 分`:`${h} 小時`;}
+function rvEsc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function rvMd(ymd){return String(ymd).slice(5).replace(/^0/,'').replace('/0','/');}
+// 依目前畫面上的勾選即時統計（跟 PDF 的算法一樣）
+function rvSummary(emp){
+  const s={late:0,lateMins:0,early:0,earlyMins:0,short:0,shortMins:0,missing:0,leave:0,exempt:0};
+  emp.days.forEach(d=>{
+    const v=f=>{const e=document.querySelector(`[data-eid="${emp.eid}"][data-date="${d.date}"][data-field="${f}"]`);return e?e.checked:!!d[f];};
+    if(d.leaveNote) s.leave++;
+    if(v('exempted')){s.exempt++;return;}
+    if(v('countLate')){s.late++;s.lateMins+=d.autoLateMins||0;}
+    if(v('countEarly')){s.early++;s.earlyMins+=d.autoEarlyMins||0;}
+    if(v('countShort')){s.short++;s.shortMins+=d.autoShort||0;}
+    if(d.missingIn||d.missingOut||d.absent) s.missing++;
+  });
+  return s;
+}
+function rvSummaryHtml(s){
+  const t=(label,n,unit,sub)=>`<div class="stat-tile"><div class="stat-label">${label}</div><div class="stat-value${n?'':' zero'}">${n}<small> ${unit}</small></div><div class="stat-sub">${sub||''}</div></div>`;
+  return t('遲到',s.late,'次',s.lateMins?'共 '+rvMins(s.lateMins):'')+t('早退',s.early,'次',s.earlyMins?'共 '+rvMins(s.earlyMins):'')
+    +t('工時不足',s.short,'次',s.shortMins?'共 '+rvMins(s.shortMins):'')+t('缺卡・未打卡',s.missing,'次','')+t('請假',s.leave,'天','')
+    +(s.exempt?`<div style="flex-basis:100%;font-size:12.5px;color:var(--text-soft)">已豁免 ${s.exempt} 天（不列入上面的次數）</div>`:'');
+}
+function rvRefresh(ei){
+  const emp=pdfReviewData.employees[ei]; if(!emp) return;
+  const box=document.getElementById('rv-sum-'+ei); if(box) box.innerHTML=rvSummaryHtml(rvSummary(emp));
+  emp.days.forEach(d=>{const ex=document.querySelector(`[data-eid="${emp.eid}"][data-date="${d.date}"][data-field="exempted"]`);const row=ex&&ex.closest('.rv-day');if(row)row.classList.toggle('is-exempt',ex.checked);});
+}
 function renderPdfReviewPanel(){
   const el=document.getElementById('pdf-review-list');
-  if(!pdfReviewData.employees.length){el.innerHTML='<div class="empty-state">無在職員工資料</div>';return;}
-  el.innerHTML=pdfReviewData.employees.map(emp=>{
-    const empSub=`<div style="font-size:12px;color:var(--text-soft);margin:-6px 0 8px">${emp.dept||''} ${emp.title||''}</div>`;
-    if(!emp.days.length) return `<div class="leave-req-card"><div class="leave-req-name">${emp.name}（${emp.eid}）</div>${empSub}<div class="leave-req-detail">本月出勤正常，無異常紀錄</div></div>`;
-    return `<div class="leave-req-card">
-      <div class="leave-req-name" style="margin-bottom:2px">${emp.name}（${emp.eid}）</div>
-      ${empSub}
-      ${emp.days.map(d=>`
-        <div style="border-top:1px solid var(--bg);padding:10px 0">
-          <div style="font-size:12px;font-weight:700;margin-bottom:4px">${d.date}${d.isHireDay?'（到職日）':''}　${d.inTime||d.outTime?`${d.inTime||'—'} – ${d.outTime||'—'}`:(d.isFullDayLeave?'休假':'')}</div>
-          ${d.leaveNote?`<div style="font-size:12px;color:var(--text-soft);margin-bottom:4px">${d.leaveNote.replace(/\n/g,' ')}</div>`:''}
-          <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:12px">
-            <label><input type="checkbox" data-eid="${emp.eid}" data-date="${d.date}" data-field="countLate" ${d.countLate?'checked':''} ${d.isHireDay?'disabled':''}> 算遲到</label>
-            <label><input type="checkbox" data-eid="${emp.eid}" data-date="${d.date}" data-field="countEarly" ${d.countEarly?'checked':''} ${d.isHireDay?'disabled':''}> 算早退</label>
-            <label><input type="checkbox" data-eid="${emp.eid}" data-date="${d.date}" data-field="countShort" ${d.countShort?'checked':''} ${d.isHireDay?'disabled':''}> 算工時不足${d.autoShort?`（${d.autoShort}分）`:''}</label>
-            <label><input type="checkbox" data-eid="${emp.eid}" data-date="${d.date}" data-field="exempted" ${d.exempted?'checked':''}> 已豁免</label>
-            <label><input type="checkbox" data-eid="${emp.eid}" data-date="${d.date}" data-field="notified" ${d.notified?'checked':''}> 已通知</label>
-          </div>
-          <input type="text" class="form-input" style="margin-top:6px;font-size:12px;padding:8px 10px" data-eid="${emp.eid}" data-date="${d.date}" data-field="note" placeholder="備註" value="${(d.note||d.leaveNote||'').replace(/\n/g,' ').replace(/"/g,'&quot;')}">
-        </div>`).join('')}
-    </div>`;
+  const per=document.getElementById('pdf-review-period');
+  const p=pdfReviewData.period;
+  if(per) per.innerHTML=p?(p.ongoing?`統計期間 <b>${rvMd(p.firstDay)}–${rvMd(p.today)}</b><span style="color:var(--text-soft)">（本月尚未結束，統計到今天；今天還沒下班的不算缺卡）</span>`:`統計期間 <b>${rvMd(p.firstDay)}–${rvMd(p.lastDay)}</b>`):'';
+  if(!pdfReviewData.employees.length){el.innerHTML='<div class="empty-state">這個月沒有在職人員</div>';return;}
+  el.innerHTML=pdfReviewData.employees.map((emp,ei)=>{
+    const sub=[emp.eid,emp.dept,emp.title].filter(Boolean).map(rvEsc).join('・');
+    const head=`<div class="rv-emp-head"><div><div class="rv-emp-name">${rvEsc(emp.name)} <span style="font-size:13px;font-weight:400;color:var(--text-soft)">${rvEsc(emp.nick||'')}</span></div>
+      <div class="rv-emp-meta"><span class="status-pill accent">${rvEsc(emp.modelLabel||'')}</span>${sub}</div></div></div>
+      <div class="stat-row rv-tiles" id="rv-sum-${ei}">${rvSummaryHtml(rvSummary(emp))}</div>`;
+    const rules=(emp.standardLines||[]).length?`<details style="margin:6px 0 10px"><summary style="font-size:13px;font-weight:600;color:var(--text-soft);cursor:pointer">判定標準</summary><div class="rv-rules">${emp.standardLines.map(l=>'・'+rvEsc(l)).join('<br>')}</div></details>`:'';
+    if(!emp.days.length) return `<div class="card"><div class="card-inner">${head}<div class="rv-empty">本月出勤正常，沒有需要確認的紀錄</div></div></div>`;
+    const days=emp.days.map(d=>{
+      const at=(f)=>`data-eid="${emp.eid}" data-date="${d.date}" data-field="${f}" onchange="rvRefresh(${ei})"`;
+      let tags='';
+      if(d.isHireDay) tags+='<span class="status-pill neutral">到職日</span>';
+      if(d.autoLate) tags+=`<span class="status-pill warning">遲到 ${rvMins(d.autoLateMins)}</span>`;
+      if(d.autoEarly) tags+=`<span class="status-pill danger">早退 ${rvMins(d.autoEarlyMins)}</span>`;
+      if(d.autoShort) tags+=`<span class="status-pill accent">工時不足 ${rvMins(d.autoShort)}</span>`;
+      if(d.missingIn) tags+='<span class="status-pill danger">缺上班卡</span>';
+      if(d.missingOut) tags+='<span class="status-pill danger">缺下班卡</span>';
+      if(d.absent) tags+='<span class="status-pill solid">整天沒有打卡</span>';
+      if(d.isFullDayLeave) tags+='<span class="status-pill success">請假</span>';
+      else if(d.leaveNote) tags+='<span class="status-pill success">部分請假</span>';
+      if(d.leavePunchOverlap) tags+='<span class="status-pill warning">請假與打卡時間重疊，請複核</span>';
+      const actual=d.isFullDayLeave?'請假':(d.inTime||d.outTime)?`${d.inTime||'未打'} – ${d.outTime||(d.isToday?'尚未下班':'未打')}`:'沒有打卡';
+      const lv=d.leaveNote?d.leaveNote.split('\n'):[];
+      const checks=[];
+      if(d.autoLate||d.countLate) checks.push(`<label><input type="checkbox" ${at('countLate')} ${d.countLate?'checked':''}> 計入遲到</label>`);
+      if(d.autoEarly||d.countEarly) checks.push(`<label><input type="checkbox" ${at('countEarly')} ${d.countEarly?'checked':''}> 計入早退</label>`);
+      if(d.autoShort||d.countShort) checks.push(`<label><input type="checkbox" ${at('countShort')} ${d.countShort?'checked':''}> 計入工時不足</label>`);
+      checks.push(`<label><input type="checkbox" ${at('exempted')} ${d.exempted?'checked':''}> 已豁免</label>`);
+      checks.push(`<label><input type="checkbox" ${at('notified')} ${d.notified?'checked':''}> 已通知本人</label>`);
+      return `<div class="rv-day${d.exempted?' is-exempt':''}">
+        <div class="rv-day-main">
+          <div class="rv-date">${rvMd(d.date)}（${d.weekday||''}）${d.isToday?'<span style="font-size:11px;color:var(--text-soft);font-weight:400">　今天</span>':''}</div>
+          <div class="rv-line">應出勤 <b>${rvEsc(d.expectText||'')}</b></div>
+          <div class="rv-line">實際打卡 <b>${actual}</b>${d.workedMins!=null?`　工時 <b>${rvMins(d.workedMins)}</b>`:''}</div>
+          ${lv.length?`<div class="rv-line">請假 <b>${rvEsc(lv[0])}</b> ${rvEsc(lv.slice(1).join(' '))}</div>`:''}
+          <div class="rv-tags">${tags}</div>
+        </div>
+        <div class="rv-actions">
+          <div class="rv-checks">${checks.join('')}</div>
+          <input type="text" class="form-input" style="font-size:12px;padding:7px 10px" data-eid="${emp.eid}" data-date="${d.date}" data-field="note" placeholder="備註（會印在 PDF 上，例如：已口頭提醒）" value="${rvEsc((d.note||'').replace(/\n/g,' '))}">
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="card"><div class="card-inner">${head}${rules}${days}</div></div>`;
   }).join('');
 }
 
